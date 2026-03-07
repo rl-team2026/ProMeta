@@ -173,11 +173,6 @@ def main():
     print('Nav2 导航已就绪!')
     print('============================================')
     print()
-    print('发送导航目标:')
-    print('  ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \\')
-    print("    \"{pose: {header: {frame_id: 'map'}, "
-          "pose: {position: {x: 1.0, y: 2.0}}}}\" --feedback")
-    print()
     print('Press Ctrl+C to stop...')
 
     while True:
