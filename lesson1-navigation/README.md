@@ -4,17 +4,18 @@
 
 本项目提供两个脚本：
 
-| 脚本 | 功能 |
-|------|------|
-| `run_mapping.py` | SLAM 建图：键盘遥控机器人遍历环境，退出时自动保存地图 |
-| `run_navigation.py` | 自主导航：加载已有地图，机器人自主导航到指定目标 |
+
+| 脚本                | 功能                                                  |
+| ------------------- | ----------------------------------------------------- |
+| `run_mapping.py`    | SLAM 建图：键盘遥控机器人遍历环境，退出时自动保存地图 |
+| `run_navigation.py` | 自主导航：加载已有地图，机器人自主导航到指定目标      |
 
 ## 环境要求
 
 ```bash
 # Nav2 导航栈 + SLAM + 键盘遥控
-sudo apt install ros-jazzy-nav2-bringup ros-jazzy-navigation2 \
-                 ros-jazzy-slam-toolbox ros-jazzy-teleop-twist-keyboard
+sudo apt update
+sudo apt install ros-jazzy-nav2-bringup ros-jazzy-navigation2 ros-jazzy-slam-toolbox ros-jazzy-teleop-twist-keyboard
 ```
 
 ## 项目结构
@@ -67,6 +68,18 @@ cafe_service_robot/
 
 ## 操作流程
 
+
+### 第零步：修改namespace
+
+
+在rabo中运行仿真，然后在命令行中运行
+
+```bash
+ros2 topic list
+```
+
+在输出的topic列表中查看 topic的名称，最前面的部分就是namespace
+
 ### 第一步：建图
 
 ```bash
@@ -74,11 +87,13 @@ python3 run_mapping.py
 ```
 
 脚本会依次启动：
+
 1. **topic_bridge** — 桥接 rabo 话题到 Nav2 标准话题
 2. **SLAM Toolbox** — 实时建图
 3. **teleop_twist_keyboard** — 键盘遥控（前台）
 
 键盘操作：
+
 ```
         i
    j    k    l
@@ -93,6 +108,7 @@ e/c: 增减角速度
 
 遥控机器人遍历整个环境后，按 **Ctrl+C** 退出。
 地图自动保存到：
+
 ```
 src/cafe_robot_nav/maps_temp/map.yaml
 src/cafe_robot_nav/maps_temp/map.pgm
@@ -117,6 +133,7 @@ python3 run_navigation.py
 ```
 
 脚本会依次启动：
+
 1. **topic_bridge** — 桥接 rabo 话题
 2. **map_server + AMCL** — 加载地图 + 粒子滤波定位
 3. **Nav2 核心节点** — controller, planner, behavior, bt_navigator
@@ -146,6 +163,7 @@ class Config:
 ```
 
 命名空间可通过环境变量覆盖：
+
 ```bash
 export SIM_NAMESPACE="your_namespace"
 ```
