@@ -3,3 +3,11 @@
 .~*
 .claude/
 __pycache__/
+
+# lesson2 数据和模型文件
+lesson2/create_positon_img_data/data_*/
+lesson2/yolo_training/runs/
+lesson2/yolo_training/dataset/images/
+lesson2/yolo_training/dataset/labels/
+*.onnx
+*.pt

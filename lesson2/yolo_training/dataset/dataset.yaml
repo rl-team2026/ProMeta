@@ -1,0 +1,6 @@
+names:
+  0: cup
+nc: 1
+path: /Users/sebastianhuang/Desktop/cafe_service_robot/lesson2/yolo_training/dataset
+train: images/train
+val: images/val
