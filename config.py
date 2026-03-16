@@ -15,6 +15,9 @@
 
 import os
 
+# rabo 场景 ID（必须在导入 rabo SDK 之前设置）
+os.environ.setdefault('RDTP_USER_SCENE', '85a7895d-e19e-4f68-bdf1-35c4116f89ec')
+
 # rabo 仿真命名空间（通过环境变量覆盖）
 SIM_NAMESPACE = os.environ.get(
     'SIM_NAMESPACE', 'gs_ad5c11cca93458950ec62d3c3fc4bde0'
