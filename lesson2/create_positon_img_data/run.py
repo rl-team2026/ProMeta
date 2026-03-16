@@ -20,8 +20,12 @@ from geometry_msgs.msg import Pose, Point, Quaternion
 DATA_DIR        = os.path.join(os.path.dirname(__file__), 'data_'+str(time.time()))
 CSV_PATH        = os.path.join(DATA_DIR, 'mapping.csv')
 CSV_HEADERS     = ['timestamp', 'pos_x', 'pos_y', 'pos_z', 'left_image', 'right_image']
-LEFT_CAM_TOPIC  = '/gs_ad5c11cca93458950ec62d3c3fc4bde0/r03aaa8_tp_cam_7eb42363ad'
-RIGHT_CAM_TOPIC = '/gs_ad5c11cca93458950ec62d3c3fc4bde0/r03aaa8_tp_cam_d44b157f98'
+# 从项目根目录统一配置导入相机话题
+import sys as _sys
+_sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
+from config import Config
+LEFT_CAM_TOPIC  = Config.LEFT_CAM_TOPIC
+RIGHT_CAM_TOPIC = Config.RIGHT_CAM_TOPIC
 CAPTURE_DELAY   = 0.8    # 物体移动后等待图像稳定的时间（秒）
 TOTAL_SAMPLES   = 100    # 采集总次数
 

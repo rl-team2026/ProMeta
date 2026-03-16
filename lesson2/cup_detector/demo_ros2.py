@@ -17,6 +17,10 @@ import numpy as np
 import cv2
 from sensor_msgs.msg import Image
 
+# 导入项目根目录的统一配置
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+from config import Config
+
 # 将 cup_detector 加入路径
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from detector import CupDetector
@@ -25,8 +29,8 @@ from detector import CupDetector
 #  配置                                                                #
 # ------------------------------------------------------------------ #
 
-LEFT_CAM_TOPIC  = '/gs_ad5c11cca93458950ec62d3c3fc4bde0/r03aaa8_tp_cam_7eb42363ad'
-RIGHT_CAM_TOPIC = '/gs_ad5c11cca93458950ec62d3c3fc4bde0/r03aaa8_tp_cam_d44b157f98'
+LEFT_CAM_TOPIC  = Config.LEFT_CAM_TOPIC
+RIGHT_CAM_TOPIC = Config.RIGHT_CAM_TOPIC
 DETECT_INTERVAL = 1.0   # 检测间隔（秒）
 
 

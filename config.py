@@ -1,0 +1,57 @@
+# ============================================================================
+# config.py - 全局配置中心（项目根目录）
+# ============================================================================
+#
+# 所有 lesson 共用的 rabo 话题配置。修改 topic 名称只需改这一个文件。
+#
+# 配置优先级：环境变量 > 下方的默认值
+#
+# 使用方式：
+#   # 在任意 lesson 目录下
+#   import sys, os
+#   sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+#   from config import Config
+# ============================================================================
+
+import os
+
+# rabo 仿真命名空间（通过环境变量覆盖）
+SIM_NAMESPACE = os.environ.get(
+    'SIM_NAMESPACE', 'gs_ad5c11cca93458950ec62d3c3fc4bde0'
+)
+
+ns = '/' + SIM_NAMESPACE + '/'
+
+
+class Config:
+    """全局配置类。"""
+
+    # === rabo 仿真话题 ===
+    LASER_SCAN_TOPIC = ns + 'tp_lid_6cd712582955befae5d716dca82aca8b'
+    ODOM_TOPIC       = ns + 'tp_odom_2db583633d0310058a6d9fb04124570f'
+    TF_TOPIC         = ns + 'tp_tf'
+    CMD_VEL_TOPIC    = ns + 'cmd_vel_diff'
+
+    # === 双目相机话题 ===
+    LEFT_CAM_TOPIC   = ns + 'r03aaa8_tp_cam_7eb42363ad'
+    RIGHT_CAM_TOPIC  = ns + 'r03aaa8_tp_cam_d44b157f98'
+
+    # === Frame IDs ===
+    rabo_BASE_LINK = "base_link"
+
+    # === 机器人物理参数 ===
+    ROBOT_RADIUS = 0.22           # 内切圆半径 (米)
+    MAX_LINEAR_SPEED = 0.26       # 最大线速度 (m/s)
+    MAX_ANGULAR_SPEED = 1.0       # 最大角速度 (rad/s)
+
+    # === 激光雷达参数 ===
+    LASER_MAX_RANGE = 100.0       # 最大探测距离 (米)
+    LASER_X = 0.3                 # 安装位置: 前方 30cm
+    LASER_Y = 0.0
+    LASER_Z = 0.3                 # 安装位置: 高度 30cm
+
+    # === 机械臂坐标偏移（底盘中心 → 机械臂原点） ===
+    ARM_OFFSET_X = 0.09           # 机械臂比底盘中心靠前 0.09m
+    ARM_OFFSET_Y = 0.335          # 机械臂在底盘中心左侧 0.335m
+    ARM_OFFSET_Z = 0.0            # 高度方向无偏移
+    GRIPPER_LENGTH = 0.07         # 夹爪长度补偿
