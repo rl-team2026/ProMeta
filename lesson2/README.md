@@ -1,471 +1,527 @@
-# Lesson 2：YOLOv8 + 双目相机 3D 咖啡杯定位
+# Lesson 2：双目视觉咖啡杯识别与3D定位
 
-## 课程目标
+## 一、课程目标
 
-在 Lesson 1 中，我们实现了机器人的自主导航。本课程进入**感知层**：让机器人用双目相机"看到"咖啡杯，并确定它在三维空间中的精确位置，为后续的抓取和配送任务提供目标坐标。
+在 Lesson 1 中，我们让机器人学会了"走路"——自主导航到指定位置。但机器人还不会"看"——它不知道咖啡杯在哪里。
+
+本课程的目标是让机器人具备**视觉感知能力**：通过双目相机识别咖啡杯，并精确计算出杯子相对于机器人的三维坐标，为后续的机械臂抓取提供目标位置。
+
+**完成本课程后，你将获得：**
+
+- 一个可部署的杯子检测模块（`cup_detector`），输入两张图片，输出杯子的 3D 坐标
+- 理解双目视觉测距的完整原理
+- 掌握从数据采集、模型训练到部署的工程全流程
 
 ---
 
-## 系统架构
+## 二、核心问题拆解
+
+"找到杯子的三维坐标"看起来是一个问题，但实际上可以拆解为三个独立的子问题：
+
+| 子问题                                 | 输入            | 输出              | 解决方案         |
+| -------------------------------------- | --------------- | ----------------- | ---------------- |
+| **检测**：杯子在图片中的哪个位置？     | 一张图片        | 像素坐标 (u, v)   | YOLOv8 目标检测  |
+| **测距**：杯子离相机多远？             | 左右两张图片    | 深度 Z（米）      | 双目视差三角测量 |
+| **定位**：杯子在机器人坐标系中的位置？ | 像素坐标 + 深度 | 3D 坐标 (x, y, z) | 相机投影模型反算 |
+
+这三个子问题是**串联**关系——检测提供像素位置，像素位置用于测距，测距结果加上相机参数得出 3D 坐标。
+
+---
+
+## 三、双目视觉原理
+
+### 3.1 为什么用双目相机？
+
+测量物体的三维位置，常见的方案有三种：
+
+| 方案                         | 原理                       | 优点                     | 缺点                         |
+| ---------------------------- | -------------------------- | ------------------------ | ---------------------------- |
+| **单目相机**                 | 通过已知物体尺寸推算距离   | 便宜、简单               | 必须提前知道物体大小，精度低 |
+| **深度相机**（如 RealSense） | 红外结构光/ToF             | 直接输出深度图，使用简单 | 户外/强光下失效，成本高      |
+| **双目相机**                 | 模仿人眼，通过视差计算深度 | 适用范围广，成本适中     | 需要标定，计算稍复杂         |
+
+我们选择双目相机，因为它**原理透明**（适合教学）、**适用场景广**（室内室外都能用），且与人类感知方式一致——你用手遮住一只眼睛，会发现很难判断物体远近，这就是双目视觉的意义。
+
+### 3.2 视差与深度的关系
+
+双目测距的核心公式只有一个：
+
+```
+Z = f × B / d
+```
+
+其中：
+
+- `Z`：物体到相机的距离（深度），单位：米
+- `f`：相机焦距，单位：像素（由标定获得）
+- `B`：基线长度（两个相机光心的水平距离），单位：米
+- `d`：视差（同一物体在左右图像中的水平像素差），单位：像素
+
+**直觉理解**：你伸出一根手指，交替闭合左右眼，手指会"跳动"。手指越近，跳动越大（视差大）；手指越远，跳动越小（视差小）。
+
+```
+左目光心 O_L ─────────── 右目光心 O_R
+       │←──── 基线 B ────→│
+       │                    │
+       │    P(X,Y,Z) 杯子   │
+       │       /            │
+       │      / Z（深度）    │
+       │     /              │
+    图像面 u_L          图像面 u_R
+
+  视差 d = u_L - u_R
+  深度 Z = f × B / d
+```
+
+知道了深度 Z 和像素位置 (u, v)，就能反算出 3D 坐标：
+
+```
+X = (u - cx) × Z / fx    # 水平偏移
+Y = (v - cy) × Z / fy    # 垂直偏移
+Z = fx × B / d           # 深度
+```
+
+其中 `cx, cy` 是图像光学中心（通常接近图像中心），`fx, fy` 是焦距。这些参数需要通过**相机标定**获得。
+
+### 3.3 相机标定是什么？
+
+相机标定就是确定"相机的数学模型参数"。现实世界中的相机并不完美——焦距不一定是标称值、光心不一定在图像正中、镜头可能有畸变。标定就是用已知数据把这些参数精确测出来。
+
+**需要标定的参数：**
+
+| 参数     | 含义               | 获取方式  |
+| -------- | ------------------ | --------- |
+| `fx, fy` | 焦距（像素）       | 标定      |
+| `cx, cy` | 光学中心（像素）   | 标定      |
+| `R`      | 左右相机之间的旋转 | 标定      |
+| `t`      | 左右相机之间的平移 | 标定      |
+| `B`      | 基线长度（米）     | 从 t 计算 |
+
+**传统标定方法**：用棋盘格标定板拍摄多组照片，通过角点检测求解参数。
+
+**本项目的方法**：我们在仿真环境中没有棋盘格，但有已知的杯子真实坐标。所以我们用 100 组"图像 + 真实坐标"数据，通过最小二乘优化直接拟合出所有相机参数。这是一种**从数据回归参数**的方法，本质上和传统标定是等价的——都是用已知的 3D-2D 对应关系求解相机模型。
+
+---
+
+## 四、YOLO 目标检测
+
+### 4.1 为什么用 YOLO？
+
+目标检测算法有很多选择：
+
+| 算法          | 速度 | 精度 | 适合场景               |
+| ------------- | ---- | ---- | ---------------------- |
+| 颜色/轮廓检测 | 极快 | 低   | 背景简单、物体颜色固定 |
+| YOLO 系列     | 快   | 高   | 通用场景，多物体       |
+| Faster R-CNN  | 慢   | 很高 | 对精度要求极高的场景   |
+
+我们选 YOLO 是因为它在**速度和精度之间取得了最好的平衡**。在机器人场景中，检测延迟必须控制在几十毫秒内，YOLO 完全满足。
+
+实际上我们的系统采用了**两级检测**策略：
+
+1. **YOLO 粗定位**：快速找到杯子的大致区域（bounding box）
+2. **轮廓精修**：在 bbox 区域内用 OpenCV 轮廓检测精确找到杯子中心（亚像素精度）
+
+为什么不只用 YOLO？因为 YOLO 输出的 bbox 中心是矩形几何中心，和杯子的实际中心有偏差（受阴影、遮挡影响）。加一步轮廓精修可以把定位精度从 15mm 提升到 1.6mm。
+
+### 4.2 训练 vs 推理的分离
+
+一个重要的工程决策：**训练和推理使用不同的框架**。
+
+- **训练阶段**：需要 `ultralytics` + `PyTorch`（约 2GB），在有 GPU 的开发机上执行
+- **推理阶段**：只需要 `onnxruntime`（约 10MB），在机器人上执行
+
+训练完成后，模型被导出为 ONNX 格式——一个跨平台的标准格式。机器人上不需要安装 PyTorch，只需一个几 MB 的 ONNX 文件。这大大减少了部署的复杂度和资源需求。
+
+---
+
+## 五、系统架构
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│                      双目相机                            │
-│           左目图像              右目图像                  │
-└──────────────┬──────────────────────┬───────────────────┘
-               │                      │
-               ▼                      ▼
-   ┌───────────────────┐   ┌──────────────────────┐
-   │   YOLOv8 目标检测  │   │  立体匹配（SGBM）      │
-   │  输入：左目图像     │   │  输入：校正后双目图像   │
-   │  输出：BBox (u,v)  │   │  输出：视差图 d(u,v)   │
-   └─────────┬─────────┘   └──────────┬───────────┘
-             │                         │
-             └────────────┬────────────┘
+│                     双目相机                              │
+│            左目图像              右目图像                  │
+└───────────────┬─────────────────────┬───────────────────┘
+                │                     │
+                ▼                     ▼
+    ┌────────────────────┐  ┌────────────────────┐
+    │  YOLO 检测 + 精修   │  │  YOLO 检测 + 精修   │
+    │  输出: (u_l, v_l)  │  │  输出: (u_r, v_r)  │
+    └─────────┬──────────┘  └──────────┬─────────┘
+              │                        │
+              └───────────┬────────────┘
                           │
                           ▼
               ┌───────────────────────┐
-              │      深度计算          │
-              │  Z = f × B / d        │
-              │  X = (u-cx) × Z / f   │
-              │  Y = (v-cy) × Z / f   │
+              │     视差计算            │
+              │  d = u_l - u_r        │
               └──────────┬────────────┘
                          │
                          ▼
               ┌───────────────────────┐
-              │    坐标系变换 (TF2)    │
-              │  camera_frame         │
-              │      → base_link      │
-              │      → map            │
+              │     三角测量           │
+              │  Z = fx × B / d      │
+              │  X = (u-cx) × Z / fx │
+              │  Y = (v-cy) × Z / fy │
               └──────────┬────────────┘
                          │
                          ▼
               ┌───────────────────────┐
-              │  咖啡杯三维坐标（地图） │
-              │  /detected_cup/pose   │
+              │     坐标变换           │
+              │  相机坐标 → 机器人坐标  │
+              └──────────┬────────────┘
+                         │
+                         ▼
+              ┌───────────────────────┐
+              │  杯子三维坐标（相对机器人）│
+              │  (x, y, z) 米          │
               └───────────────────────┘
 ```
 
+注意这里和传统教材中的双目视觉架构有一个差异：传统方法用 SGBM 算法生成整张**视差图**（每个像素都有视差值），而我们**只计算杯子中心点的视差**。因为我们只关心杯子的位置，不需要整个场景的深度信息，这样做更快更准。
+
 ---
 
-## 环境依赖
+## 六、开发步骤
 
-本项目**只需推理，不需要训练**。使用 ONNX 格式模型 + `onnxruntime` 进行推理，避免安装体积庞大的 PyTorch/ultralytics（数 GB）。
+### Step 1：数据采集
 
-| 依赖 | 版本 | 用途 |
-|------|------|------|
-| Python | 3.10+ | 运行环境 |
-| OpenCV | 4.x | 图像处理、立体匹配、标定 |
-| onnxruntime | 1.17+ | YOLOv8 ONNX 模型推理（轻量） |
-| ROS2 | Jazzy | 话题通信、TF 变换 |
-| numpy | 1.24+ | 矩阵运算 |
+**目的**：获取带有真实坐标标签的双目图像数据，用于相机标定和模型训练。
+
+**脚本**：`create_positon_img_data/run.py`
+
+**工作流程**：
+
+1. 在 rabo 仿真中，通过 `SetEntityPose` 服务随机移动杯子到不同位置
+2. 等待 0.8 秒让图像稳定
+3. 同时抓取左右相机的图像帧并保存
+4. 将杯子的真实坐标（相对机器人）和图片路径记录到 `mapping.csv`
+5. 重复 100 次
 
 ```bash
-pip install onnxruntime opencv-python numpy
-sudo apt install ros-jazzy-cv-bridge ros-jazzy-tf2-ros
+# 在仿真环境中运行
+python run.py
 ```
 
-> **模型准备**：在有 GPU 的开发机上用 ultralytics 导出一次 ONNX 文件，之后只需将 `.onnx` 文件复制到机器人上即可。
->
-> ```bash
-> # 在开发机上执行一次（需要 ultralytics）
-> yolo export model=yolov8n.pt format=onnx imgsz=640
-> # 生成 yolov8n.onnx，拷贝到机器人 config/ 目录
-> ```
+生成的数据格式：
 
----
+```
+data_xxx/
+├── mapping.csv              # timestamp, pos_x, pos_y, pos_z, left_image, right_image
+├── left_00000_xxx.png       # 左目图像 (480×360)
+├── right_00000_xxx.png      # 右目图像
+├── left_00001_xxx.png
+├── ...
+```
 
-## 技术路线详解
+**为什么需要 100 组数据？**
 
-### Step 1：双目相机标定
+- 相机标定需要覆盖不同位置的观测数据，越多越稳定
+- 50 组用于 YOLO 训练，剩下的用于验证
+- 在仿真中采集成本很低（几分钟自动完成）
 
-在进行任何测量之前，必须先对相机进行标定，获取其内外参数。
+### Step 2：相机标定
 
-**内参标定**（每个摄像头单独标定）：
+**目的**：从采集的数据中回归出相机的内参和外参。
 
-| 参数 | 含义 |
-|------|------|
-| `fx`, `fy` | 焦距（单位：像素） |
-| `cx`, `cy` | 主点（光学中心在图像中的像素坐标） |
-| `k1`, `k2`, `p1`, `p2` | 畸变系数 |
+**脚本**：`stereo_localization/calibrate_from_data.py`
 
-**外参标定**（两个摄像头之间的相对位姿）：
+**原理**：
 
-| 参数 | 含义 |
-|------|------|
-| `R` | 旋转矩阵（3×3） |
-| `T` | 平移向量（基线向量，单位：米） |
-| `B` | 基线长度，通常为 `\|T\|`，典型值 0.06~0.12 m |
+对于每组数据，我们知道：
 
-**标定工具**：
+- 杯子的真实 3D 坐标 (x, y, z)——来自仿真器
+- 杯子在左右图像中的像素位置 (u, v)——通过颜色+轮廓检测自动获取
+
+这就构成了一组 3D→2D 的对应关系。相机投影模型告诉我们：
+
+```
+u = fx × X_cam / Z_cam + cx
+v = fy × Y_cam / Z_cam + cy
+```
+
+其中 `[X_cam, Y_cam, Z_cam] = R × [x, y, z] + t`。
+
+我们有 100 组这样的对应关系，但只有 13 个未知参数（fx, fy, cx, cy, rvec×3, tvec×3, baseline, cup_width, cup_height）。用 `scipy.optimize.least_squares` 最小化重投影误差即可求解。
+
+**注意**：优化中我们还加入了杯子**像素大小**的约束（`bw_pixel = fx × W_cup / Z`）。杯子的真实尺寸虽然未知，但它是恒定的——这额外提供了约束信息，使得 fx 和 fy 的估计更准确。
 
 ```bash
-# 方法一：ROS2 相机标定包（推荐，实时可视化）
-ros2 run camera_calibration cameracalibrator \
-  --size 8x6 --square 0.025 \
-  left:=/stereo/left/image_raw right:=/stereo/right/image_raw
-
-# 方法二：OpenCV Python 脚本（离线处理棋盘格图片）
-python3 stereo_calibrate.py --images ./calib_images/ --output stereo_calib.yaml
+python calibrate_from_data.py
+# 输出: config/stereo_calib.yaml
 ```
 
-**输出文件** `stereo_calib.yaml`：
-
-```yaml
-# 相机内参（左目）
-camera_matrix_left: [fx, 0, cx, 0, fy, cy, 0, 0, 1]
-dist_coeffs_left:   [k1, k2, p1, p2]
-
-# 相机内参（右目）
-camera_matrix_right: [fx, 0, cx, 0, fy, cy, 0, 0, 1]
-dist_coeffs_right:   [k1, k2, p1, p2]
-
-# 外参
-R: [...]   # 旋转矩阵 (3x3)
-T: [B, 0, 0]  # 基线，单位：米
-```
-
----
-
-### Step 2：YOLOv8 目标检测
-
-使用 YOLOv8 ONNX 模型在左目图像中检测咖啡杯，输出其在图像中的像素坐标。
-
-**模型选择**：
-
-| ONNX 模型 | 文件大小 | 速度 | 推荐场景 |
-| --------- | ------- | ---- | ------- |
-| `yolov8n.onnx` | ~6 MB | 最快 | 算力受限（树莓派/Jetson Nano） |
-| `yolov8s.onnx` | ~22 MB | 快 | 一般机器人（Jetson Xavier） |
-| 自训练导出的 ONNX | 自定义 | - | 提高咖啡杯检测精度（推荐） |
-
-**推理代码**（仅需 `onnxruntime` + `opencv`，无需 PyTorch）：
-
-```python
-import cv2
-import numpy as np
-import onnxruntime as ort
-
-# 加载 ONNX 模型（只需加载一次）
-session = ort.InferenceSession("config/yolov8n.onnx", providers=["CPUExecutionProvider"])
-INPUT_SIZE = 640   # YOLOv8 默认输入尺寸
-CONF_THRES = 0.5   # 置信度阈值
-CUP_CLASS  = 41    # COCO 数据集中 cup 的类别 ID（自训练模型改为 0）
-
-def preprocess(image):
-    """将 BGR 图像缩放并转为模型输入格式"""
-    img = cv2.resize(image, (INPUT_SIZE, INPUT_SIZE))
-    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
-    return img.transpose(2, 0, 1)[np.newaxis]  # (1, 3, H, W)
-
-def detect_cup(left_image):
-    """
-    在左目图像中检测咖啡杯
-    返回：检测框中心点 (u, v)（原图像素坐标），未检测到返回 None
-    """
-    h, w = left_image.shape[:2]
-    blob = preprocess(left_image)
-
-    outputs = session.run(None, {session.get_inputs()[0].name: blob})[0]
-    # outputs shape: (1, 84, num_boxes)，84 = 4(xywh) + 80(类别分数)
-    preds = outputs[0].T  # (num_boxes, 84)
-
-    best_box, best_conf = None, 0.0
-    for pred in preds:
-        scores = pred[4:]
-        class_id = int(np.argmax(scores))
-        conf = float(scores[class_id])
-        if class_id != CUP_CLASS or conf < CONF_THRES:
-            continue
-        if conf > best_conf:
-            best_conf = conf
-            best_box = pred[:4]  # cx, cy, bw, bh（归一化）
-
-    if best_box is None:
-        return None
-
-    # 还原到原图像素坐标
-    cx, cy, bw, bh = best_box
-    u = int(cx / INPUT_SIZE * w)
-    v = int(cy / INPUT_SIZE * h)
-    return (u, v)
-```
-
-> **注意**：若使用针对特定咖啡杯的自训练模型，将 `CUP_CLASS = 41` 改为 `CUP_CLASS = 0`。
-
----
-
-### Step 3：双目深度计算
-
-利用双目视差原理，将 2D 像素坐标转换为 3D 相机坐标。
-
-#### 3.1 立体校正（Rectification）
-
-消除双目图像的垂直方向偏差，使对应点在同一水平线上（外极线对齐）：
-
-```python
-import cv2
-import numpy as np
-
-# 加载标定结果
-calib = cv2.FileStorage("stereo_calib.yaml", cv2.FILE_STORAGE_READ)
-K_left  = calib.getNode("camera_matrix_left").mat()
-D_left  = calib.getNode("dist_coeffs_left").mat()
-K_right = calib.getNode("camera_matrix_right").mat()
-D_right = calib.getNode("dist_coeffs_right").mat()
-R       = calib.getNode("R").mat()
-T       = calib.getNode("T").mat()
-
-h, w = left_image.shape[:2]
-
-# 计算校正映射
-R1, R2, P1, P2, Q, _, _ = cv2.stereoRectify(
-    K_left, D_left, K_right, D_right, (w, h), R, T, alpha=0
-)
-map1_left,  map2_left  = cv2.initUndistortRectifyMap(K_left,  D_left,  R1, P1, (w,h), cv2.CV_16SC2)
-map1_right, map2_right = cv2.initUndistortRectifyMap(K_right, D_right, R2, P2, (w,h), cv2.CV_16SC2)
-
-# 校正图像
-rect_left  = cv2.remap(left_image,  map1_left,  map2_left,  cv2.INTER_LINEAR)
-rect_right = cv2.remap(right_image, map1_right, map2_right, cv2.INTER_LINEAR)
-```
-
-#### 3.2 视差计算（SGBM 算法）
-
-```python
-# SGBM 参数（根据实际相机调整）
-stereo = cv2.StereoSGBM_create(
-    minDisparity=0,
-    numDisparities=128,   # 必须为 16 的倍数；基线越大或场景越近，值越大
-    blockSize=9,          # 奇数，5~11 之间
-    P1=8  * 3 * 9**2,
-    P2=32 * 3 * 9**2,
-    disp12MaxDiff=1,
-    uniquenessRatio=10,
-    speckleWindowSize=100,
-    speckleRange=32
-)
-
-disparity = stereo.compute(
-    cv2.cvtColor(rect_left,  cv2.COLOR_BGR2GRAY),
-    cv2.cvtColor(rect_right, cv2.COLOR_BGR2GRAY)
-).astype(np.float32) / 16.0  # SGBM 输出需除以 16 得到真实视差
-```
-
-#### 3.3 三维坐标计算
+**标定结果示例**：
 
 ```
-             ┌──────────────────────────────┐
-             │  双目三角测量原理             │
-             │                              │
-  左目光心 O_L ────────────────── 右目光心 O_R
-       │←────── 基线 B ──────────→│
-       │                          │
-       │     P(X,Y,Z) 咖啡杯       │
-       │        /                 │
-       │       /  Z               │
-       │      /                   │
-    图像平面 u_L              图像平面 u_R
-             │                    │
-    视差 d = u_L - u_R            │
-             │                    │
-    深度 Z = f × B / d            │
-└──────────────────────────────────┘
+fx = 475.81    # 焦距（像素）
+fy = 449.05
+cx = 239.51    # 光学中心
+cy = 3.25
+B  = 0.065 m   # 基线 6.5cm
+重投影误差: 0.09 px（非常好）
 ```
 
-```python
-def pixel_to_3d(u, v, disparity_map, fx, cx, cy, baseline):
-    """
-    将像素坐标 (u, v) 转换为相机坐标系下的 3D 点
+**其他标定方法**：
 
-    参数：
-        u, v        : YOLOv8 检测的 BBox 中心像素坐标
-        disparity_map: SGBM 输出的视差图
-        fx          : 焦距（像素）
-        cx, cy      : 主点（像素）
-        baseline    : 基线长度（米）
+- 如果有棋盘格标定板，可以用 OpenCV 的 `cv2.stereoCalibrate()` 直接标定
+- 如果能读取仿真器配置文件，可以直接获取精确的相机参数
+- 我们的回归方法是一种通用方案——只要有"3D 坐标 + 2D 像素"的对应数据就能工作
 
-    返回：
-        (X, Y, Z) 相机坐标系，单位：米
-    """
-    d = disparity_map[v, u]
-    if d <= 0:
-        return None  # 视差无效
+### Step 3：YOLO 训练
 
-    Z = fx * baseline / d          # 深度
-    X = (u - cx) * Z / fx         # 水平偏移
-    Y = (v - cy) * Z / fx         # 垂直偏移
-    return (X, Y, Z)
-```
+**目的**：训练一个能识别咖啡杯的检测模型。
 
----
-
-### Step 4：坐标系变换
-
-将相机坐标系下的 3D 点转换到地图坐标系，与 Lesson 1 的导航系统对接。
-
-**坐标系关系**：
-
-```
-map
- └── odom
-      └── base_link
-           └── camera_link   ← 相机安装位置（固定外参）
-```
-
-**TF 发布（相机安装外参）**：
-
-```python
-# 在 URDF 或 launch 文件中定义 camera_link 相对 base_link 的位置
-# 例如：相机安装在机器人前方 0.1m、高度 0.5m 处
-ros2 run tf2_ros static_transform_publisher \
-  0.1 0.0 0.5  0.0 0.0 0.0  base_link camera_link
-```
-
-**坐标变换代码**：
-
-```python
-import rclpy
-from rclpy.node import Node
-from geometry_msgs.msg import PointStamped
-import tf2_ros
-import tf2_geometry_msgs
-
-class CupLocalizer(Node):
-    def __init__(self):
-        super().__init__("cup_localizer")
-        self.tf_buffer   = tf2_ros.Buffer()
-        self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
-        self.pub = self.create_publisher(PointStamped, "/detected_cup/pose", 10)
-
-    def publish_cup_pose(self, X, Y, Z):
-        # 构造相机坐标系下的点
-        point_camera = PointStamped()
-        point_camera.header.frame_id = "camera_link"
-        point_camera.header.stamp    = self.get_clock().now().to_msg()
-        point_camera.point.x = X
-        point_camera.point.y = Y
-        point_camera.point.z = Z
-
-        # 变换到地图坐标系
-        try:
-            point_map = self.tf_buffer.transform(point_camera, "map")
-            self.pub.publish(point_map)
-            self.get_logger().info(
-                f"咖啡杯位置（地图坐标）: x={point_map.point.x:.3f}, "
-                f"y={point_map.point.y:.3f}, z={point_map.point.z:.3f}"
-            )
-        except tf2_ros.LookupException:
-            self.get_logger().warn("TF 变换失败，等待坐标系建立...")
-```
-
----
-
-## ROS2 话题接口
-
-| 话题 | 消息类型 | 方向 | 说明 |
-|------|---------|------|------|
-| `/stereo/left/image_raw` | `sensor_msgs/Image` | 订阅 | 左目原始图像 |
-| `/stereo/right/image_raw` | `sensor_msgs/Image` | 订阅 | 右目原始图像 |
-| `/detected_cup/pose` | `geometry_msgs/PointStamped` | 发布 | 咖啡杯三维坐标（地图坐标系） |
-| `/detected_cup/marker` | `visualization_msgs/Marker` | 发布 | RViz2 可视化标记 |
-
----
-
-## 关键参数说明
-
-| 参数 | 典型值 | 说明 |
-|------|--------|------|
-| 基线 `B` | 0.06~0.12 m | 两摄像头光心间距，越大深度精度越高 |
-| 焦距 `f` | 500~800 px | 由标定获得，与分辨率有关 |
-| 图像分辨率 | 640×480 | 分辨率越高精度越高，但计算量增大 |
-| `numDisparities` | 64~256 | 视差搜索范围，需为 16 的倍数 |
-| `blockSize` | 5~15（奇数） | 匹配块大小，越大越平滑但细节越少 |
-| YOLOv8 置信度阈值 | 0.5 | 低于此值的检测结果丢弃 |
-| YOLOv8 NMS IOU 阈值 | 0.45 | 非极大值抑制阈值 |
-
----
-
-## 调试与验证
-
-### 可视化视差图
+#### 3.1 数据准备
 
 ```bash
-# 用伪彩色显示视差图，方便判断立体匹配质量
-python3 -c "
-import cv2, numpy as np
-disp = np.load('disparity.npy')
-disp_vis = cv2.applyColorMap(
-    cv2.convertScaleAbs(disp, alpha=255/disp.max()), cv2.COLORMAP_JET)
-cv2.imshow('Disparity', disp_vis); cv2.waitKey(0)
-"
+cd yolo_training
+python prepare_data.py
 ```
 
-### RViz2 可视化
+从 100 组数据中随机抽取 50 组，按 40:10 分为训练集和验证集。只使用左目图像（YOLO 检测不需要双目）。
+
+#### 3.2 手动标注
 
 ```bash
-# 启动 RViz2，添加以下显示项：
-# - Image (话题: /stereo/left/image_raw)  — 查看检测框
-# - Marker (话题: /detected_cup/marker)  — 查看 3D 位置球体
-# - TF                                   — 查看坐标系关系
-rviz2
+python label_helper.py --split train    # 标注 40 张训练图
+python label_helper.py --split val      # 标注 10 张验证图
 ```
 
-### 精度验证
+这是一个定制的 OpenCV 标注工具：
+
+- 鼠标拖拽画出杯子的 bounding box
+- `s` 或 `Enter` 保存并下一张
+- `d` 删除重画
+- `a` 上一张
+- `q` 退出
+
+标注保存为 YOLO 格式（每张图片一个 `.txt` 文件）：
+
+```
+0 0.543 0.512 0.065 0.128
+# 类别ID  中心x  中心y  宽度  高度（均为归一化坐标）
+```
+
+**为什么只标 50 张？** 在仿真环境中，场景变化有限（只有杯子位置变化，背景相对固定），50 张已经足够覆盖。更复杂的项目中可能需要数百到数千张。
+
+#### 3.3 训练与导出
 
 ```bash
-# 实地测量咖啡杯距相机的真实距离，与程序输出对比
-ros2 topic echo /detected_cup/pose
-
-# 期望误差：
-#   距离 0.5 m 以内：误差 < 2 cm
-#   距离 0.5~1.5 m：误差 < 5 cm
-#   距离 1.5 m 以上：误差增大（视差分辨率限制）
+python train.py
 ```
 
-### 常见问题排查
+- 基于预训练的 `yolov8n.pt` 微调（迁移学习），50 个 epoch
+- 训练完成后自动导出为 ONNX 格式
+- 最终模型：`config/cup_yolov8n.onnx`（约 6MB）
 
-| 现象 | 可能原因 | 解决方法 |
-|------|---------|---------|
-| 视差图噪点多 | `blockSize` 太小或光照不均 | 增大 `blockSize`，补充光源 |
-| 深度值偏大 | 基线 `B` 输入单位错误 | 确认 `B` 单位为**米** |
-| TF 变换失败 | `camera_link` 未发布 | 检查 static_transform_publisher |
-| YOLOv8 未检测到 | 置信度阈值过高或类别 ID 错误 | 降低 `conf`，确认 `classes` 参数 |
-| 左右图像不同步 | 相机驱动时间戳问题 | 使用硬件触发同步或时间戳对齐 |
+**训练结果**：mAP50 = 0.995（几乎完美检测）
 
----
+**替代方案**：
 
-## 与 Lesson 1 的联动
+- 如果不想自己训练，可以直接用 COCO 预训练模型检测 cup 类别（class_id=41），但在特定场景下精度不如微调模型
+- 如果有更多数据或更复杂场景，可以用更大的模型（yolov8s, yolov8m）
 
-获取到咖啡杯的地图坐标后，可直接调用 Lesson 1 的导航接口，让机器人自主移动到咖啡杯旁边：
+### Step 4：双目定位集成
+
+**目的**：将 YOLO 检测和双目测距组合成完整的定位流程。
+
+**核心模块**：`stereo_localization/stereo_locator.py`
+
+定位流程（每次检测 ~17ms）：
+
+```
+输入: 左目图像, 右目图像
+  │
+  ├─ 1. YOLO 粗检测 → bbox (x1,y1,x2,y2)
+  │
+  ├─ 2. 在 bbox 区域内做轮廓检测 → 精确中心 (u, v)
+  │     （Otsu 阈值分割 + 形态学去噪 + 质心计算）
+  │
+  ├─ 3. 左右图像各做一次 → 得到 (u_l, v_l) 和 (u_r, v_r)
+  │
+  ├─ 4. 视差 d = u_l - u_r
+  │
+  ├─ 5. 三角测量 → 相机坐标 (X, Y, Z)
+  │
+  └─ 6. 坐标变换 → 机器人坐标 (x, y, z)
+
+输出: CupDetection 对象（位置、置信度、视差等）
+```
+
+**精度验证**：
+
+```bash
+cd stereo_localization
+python evaluate.py
+```
+
+在 100 组数据上的测试结果：
+
+```
+平均误差: 1.6 mm
+最大误差: 5.9 mm
+100% 样本误差 < 2cm
+```
+
+### Step 5：生产部署模块
+
+**目的**：将定位能力封装为一个独立的、易于使用的 Python 模块。
+
+**模块**：`cup_detector/`
 
 ```python
-# 结合 Lesson 1 的 run_goals.py，将检测坐标作为导航目标
-from nav2_simple_commander.robot_navigator import BasicNavigator
-from geometry_msgs.msg import PoseStamped
+from cup_detector import CupDetector
 
-navigator = BasicNavigator()
-goal = PoseStamped()
-goal.header.frame_id = "map"
-goal.pose.position.x = cup_x   # 来自 /detected_cup/pose
-goal.pose.position.y = cup_y
-navigator.goToPose(goal)
+detector = CupDetector()
+result = detector.detect(left_img, right_img)
+
+if result is not None:
+    x, y, z = result.position  # 相对机器人的坐标（米）
+    print(f'杯子在机器人前方 {x:.2f}m, 偏右 {y:.2f}m, 高度 {z:.2f}m')
+```
+
+也支持命令行使用：
+
+```bash
+python -m cup_detector left.png right.png
+# 输出:
+# 检测到杯子:
+#   世界坐标: x=0.9788  y=-0.1356  z=0.9846  (米)
+#   置信度:   0.42
+#   视差:     28.1 px
+#   耗时:     17.3 ms
+```
+
+### Step 6：ROS2 集成
+
+**目的**：将检测能力接入 ROS2 系统，实现实时检测。
+
+**脚本**：`cup_detector/demo_ros2.py`
+
+```bash
+python demo_ros2.py
+```
+
+它订阅双目相机的 ROS2 话题，每秒检测一次，在终端输出杯子的 3D 坐标：
+
+```
+[INFO] 检测到杯子  位置: x=0.975 y=-0.135 z=0.987 (米)  置信度: 0.42  视差: 28.1px
 ```
 
 ---
 
-## 目录结构（规划）
+## 七、精度分析与优化方向
+
+### 当前精度
+
+| 检测方案           | 平均误差 | 最大误差 | < 2cm |
+| ------------------ | -------- | -------- | ----- |
+| 纯 OpenCV 轮廓检测 | 1.7mm    | 7.4mm    | 100%  |
+| 纯 YOLO            | 15.0mm   | 64.4mm   | 74%   |
+| YOLO + 轮廓精修    | 1.6mm    | 5.9mm    | 100%  |
+
+### 误差来源分析
+
+1. **像素检测精度**：YOLO 的 bbox 中心精度约 ±2 像素，轮廓质心精度约 ±0.5 像素。1 像素的误差在当前配置下对应约 2mm 的 3D 误差。
+2. **视差量化**：视差是两个像素坐标的差，精度受限于像素分辨率。基线 6.5cm、焦距 476px 的配置下，视差范围约 18-30 像素，1 像素的视差误差导致约 3-5% 的深度误差。
+3. **标定精度**：重投影误差 0.09px，几乎不构成瓶颈。
+
+### 优化方向
+
+| 方向                 | 方法                               | 预期效果                       |
+| -------------------- | ---------------------------------- | ------------------------------ |
+| **提高分辨率**       | 使用更高分辨率相机（如 1280×960） | 像素精度翻倍，误差减半         |
+| **增大基线**         | 加大两个相机的间距                 | 视差范围增大，深度精度提高     |
+| **亚像素匹配**       | 用互相关或相位相关实现亚像素级视差 | 突破整像素视差的精度瓶颈       |
+| **多帧融合**         | 对连续多帧检测结果做卡尔曼滤波     | 降低随机噪声，提高稳定性       |
+| **更大的 YOLO 模型** | 用 yolov8s 或 yolov8m              | 检测置信度和 bbox 精度提升     |
+| **关键点检测**       | 训练检测杯子中心点而非 bbox        | 从根本上消除 bbox 中心偏移问题 |
+
+### 关于评估的注意事项
+
+当前的评估是"自洽验证"——标定和测试用的是同一批数据、同样的检测方法。真实部署时精度会略有下降，因为：
+
+- YOLO 的 bbox 中心不如轮廓质心精确
+- 不同光照条件下轮廓检测效果会变化
+- 真实相机有畸变（仿真中没有）
+
+建议在实际部署前，用新采集的数据做独立的精度验证。
+
+---
+
+## 八、项目结构与环境依赖
+
+### 目录结构
 
 ```
 lesson2/
-├── README.md                      # 本文档（技术路线）
-├── stereo_calibrate.py            # 双目标定脚本
-├── detect_and_localize.py         # 主程序：检测 + 定位
+├── README.md                          # 本教程
+│
+├── create_positon_img_data/           # Step 1: 数据采集
+│   ├── run.py                         #   ROS2 + rabo 数据采集脚本
+│   └── data_xxx/                      #   采集的数据（图片 + CSV）
+│
+├── stereo_localization/               # Step 2 & 4: 标定与定位
+│   ├── calibrate_from_data.py         #   从数据回归相机参数
+│   ├── stereo_locator.py              #   双目定位核心逻辑
+│   ├── evaluate.py                    #   精度评估脚本
+│   └── config/
+│       └── stereo_calib.yaml          #   标定结果
+│
+├── yolo_training/                     # Step 3: YOLO 训练
+│   ├── prepare_data.py                #   数据集准备
+│   ├── label_helper.py                #   标注工具
+│   ├── train.py                       #   训练 + ONNX 导出
+│   └── dataset/                       #   YOLO 格式数据集
+│
 ├── config/
-│   └── stereo_calib.yaml          # 标定结果（标定后生成）
-└── tutorial/
-    ├── step1_calibration.md       # 标定详细步骤
-    ├── step2_yolo_detection.md    # YOLOv8 推理详解
-    ├── step3_stereo_depth.md      # 双目深度计算详解
-    └── step4_tf_transform.md      # 坐标系变换详解
+│   └── cup_yolov8n.onnx               # 训练好的 YOLO 模型
+│
+└── cup_detector/                      # Step 5 & 6: 部署模块
+    ├── __init__.py
+    ├── detector.py                    #   CupDetector 核心类
+    ├── __main__.py                    #   命令行入口
+    ├── demo_ros2.py                   #   ROS2 实时检测 demo
+    ├── README.md                      #   API 使用文档
+    └── config/
+        ├── cup_yolov8n.onnx           #   YOLO 模型
+        └── stereo_calib.yaml          #   标定参数
 ```
+
+### 环境依赖
+
+**推理部署（机器人端）**：
+
+```bash
+pip install opencv-python numpy onnxruntime
+```
+
+**训练（开发机）**：
+
+```bash
+pip install ultralytics scipy
+```
+
+**ROS2 集成**：
+
+```bash
+# 需要 ROS2 Jazzy 环境
+sudo apt install ros-jazzy-cv-bridge ros-jazzy-tf2-ros
+```
+
+### 快速开始
+
+如果你已经有了训练好的模型和标定文件（`cup_detector/config/` 下），可以直接使用：
+
+```python
+from cup_detector import CupDetector
+
+detector = CupDetector()
+result = detector.detect(left_img, right_img)
+if result:
+    print(result.position)  # (x, y, z) 相对机器人坐标，单位米
+```
+
+如果需要从零开始，按照 Step 1 → Step 6 的顺序执行即可。
+
