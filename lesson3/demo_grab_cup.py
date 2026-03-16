@@ -188,9 +188,7 @@ class GrabCupNode(Node):
             time.sleep(0.5)
 
             # 2. 移到杯子上方
-            pre_z = arm_z + 0.10
-            print(arm_x, arm_y, pre_z,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
-            self.get_logger().info(f'[2/6] 移到预抓取位置 z={pre_z:.3f}')
+            print(arm_x, arm_y, arm_z,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
             left_arm.move_to(arm_x, arm_y, arm_z + 0.15,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
             left_arm.move_to(arm_x, arm_y, arm_z ,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
             time.sleep(0.5)
