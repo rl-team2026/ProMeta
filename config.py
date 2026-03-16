@@ -50,6 +50,11 @@ class Config:
     LASER_Y = 0.0
     LASER_Z = 0.3                 # 安装位置: 高度 30cm
 
+    # === 机器人组件 ID ===
+    LEFT_ARM_ID = 'left_arm'
+    LEFT_GRIPPER_ID = 'left_gripper'
+    TORSO_ID = 'r1_torso'
+
     # === 机械臂坐标偏移（底盘中心 → 机械臂原点） ===
     ARM_OFFSET_X = 0.09           # 机械臂比底盘中心靠前 0.09m
     ARM_OFFSET_Y = 0.335          # 机械臂在底盘中心左侧 0.335m

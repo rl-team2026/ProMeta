@@ -177,9 +177,9 @@ class GrabCupNode(Node):
             f'机械臂目标: x={arm_x:.3f} y={arm_y:.3f} z={arm_z:.3f}'
         )
 
-        left_arm = GalaxeaA1X(robot_id='left_arm', mode='sim')
-        left_gripper = GalaxeaG1Gripper(robot_id='left_gripper', mode='sim')
-        torso = GalaxeaR1LiteTorso(robot_id='r1_torso', mode='sim')
+        left_arm = GalaxeaA1X(robot_id=Config.LEFT_ARM_ID, mode='sim')
+        left_gripper = GalaxeaG1Gripper(robot_id=Config.LEFT_GRIPPER_ID, mode='sim')
+        torso = GalaxeaR1LiteTorso(robot_id=Config.TORSO_ID, mode='sim')
 
         try:
             # 1. 打开夹爪
