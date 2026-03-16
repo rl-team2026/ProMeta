@@ -1,24 +1,20 @@
 """
 demo_grab_cup.py
-订阅双目相机话题，实时检测杯子位置，控制机械臂抓取。
+订阅双目相机话题，实时检测杯子位置，自动选择左/右臂抓取。
 
 流程:
     1. 订阅左右目相机 ROS2 话题
     2. 调用 lesson2 的 CupDetector 识别杯子位置（相对底盘中心）
-    3. 坐标转换：底盘中心 → 机械臂坐标系
-    4. 控制机械臂移动到目标位置并抓取
+    3. 根据杯子的 y 坐标判断使用左臂还是右臂
+       - cup_y > 0（杯子在机器人左侧）→ 左臂
+       - cup_y <= 0（杯子在机器人右侧）→ 右臂
+    4. 坐标转换：底盘中心 → 对应机械臂坐标系
+    5. 控制机械臂移动到目标位置并抓取
 
-坐标系关系（俯视图）:
-    - 底盘中心: CupDetector 输出的坐标原点
-    - 机械臂原点: 相对底盘中心偏移
-      - x 方向偏移: +0.09 m（机械臂比底盘中心靠前）
-      - y 方向偏移: +0.335 m（机械臂在底盘左侧）
-    - 夹爪长度补偿: 0.07 m（末端到夹持点距离）
-
-    转换公式:
-        arm_x = cup_x - 0.09 - 0.07
-        arm_y = cup_y - 0.335
-        arm_z = cup_z
+坐标偏移:
+    左臂: ARM_OFFSET_Y = +0.335 m（底盘左侧）
+    右臂: ARM_OFFSET_Y = -0.335 m（底盘右侧，对称）
+    两臂的 x、z 偏移和夹爪长度补偿相同
 
 用法:
     python demo_grab_cup.py
@@ -50,7 +46,7 @@ from cup_detector import CupDetector
 # ------------------------------------------------------------------ #
 
 ARM_OFFSET_X = Config.ARM_OFFSET_X
-ARM_OFFSET_Y = Config.ARM_OFFSET_Y
+ARM_OFFSET_Y = Config.ARM_OFFSET_Y      # 左臂 y 偏移（正值=左侧）
 ARM_OFFSET_Z = Config.ARM_OFFSET_Z
 GRIPPER_LENGTH = Config.GRIPPER_LENGTH
 
@@ -60,12 +56,21 @@ GRASP_PITCH = 0.0
 GRASP_YAW = 0.0
 
 
-def chassis_to_arm(cup_x, cup_y, cup_z):
-    """底盘坐标 → 机械臂坐标"""
+def chassis_to_arm(cup_x, cup_y, cup_z, use_left=True):
+    """
+    底盘坐标 → 机械臂坐标。
+
+    参数:
+        cup_x, cup_y, cup_z: 杯子相对底盘中心的坐标
+        use_left: True=左臂, False=右臂
+
+    返回:
+        (arm_x, arm_y, arm_z)
+    """
+    y_offset = ARM_OFFSET_Y if use_left else -ARM_OFFSET_Y
     arm_x = cup_x - ARM_OFFSET_X - GRIPPER_LENGTH
-    arm_y = cup_y - ARM_OFFSET_Y
+    arm_y = cup_y - y_offset
     arm_z = cup_z - ARM_OFFSET_Z
-    
     return arm_x, arm_y, arm_z
 
 
@@ -170,54 +175,49 @@ class GrabCupNode(Node):
         raise SystemExit
 
     def _grab(self, cup_x, cup_y, cup_z):
-        """控制机械臂抓取杯子"""
+        """根据杯子位置自动选择左/右臂抓取"""
         from rabo_robocap import GalaxeaA1X, GalaxeaG1Gripper, GalaxeaR1LiteTorso
 
-        arm_x, arm_y, arm_z = chassis_to_arm(cup_x, cup_y, cup_z)
-        # self.get_logger().info(
-        #     f'机械臂目标: x={arm_x:.3f} y={arm_y:.3f} z={arm_z:.3f}'
-        # )
+        # 根据 y 坐标选择手臂：y > 0 在左侧用左臂，y <= 0 在右侧用右臂
+        use_left = cup_y > 0
+        side = '左' if use_left else '右'
 
-        left_arm = GalaxeaA1X(robot_id=Config.LEFT_ARM_ID, mode='sim')
-        left_gripper = GalaxeaG1Gripper(robot_id=Config.LEFT_GRIPPER_ID, mode='sim')
+        arm_x, arm_y, arm_z = chassis_to_arm(cup_x, cup_y, cup_z, use_left)
+        self.get_logger().info(
+            f'使用{side}臂抓取  '
+            f'机械臂目标: x={arm_x:.3f} y={arm_y:.3f} z={arm_z:.3f}'
+        )
+
+        # 初始化对应侧的手臂和夹爪
+        if use_left:
+            arm = GalaxeaA1X(robot_id=Config.LEFT_ARM_ID, mode='sim')
+            gripper = GalaxeaG1Gripper(robot_id=Config.LEFT_GRIPPER_ID, mode='sim')
+        else:
+            arm = GalaxeaA1X(robot_id=Config.RIGHT_ARM_ID, mode='sim')
+            gripper = GalaxeaG1Gripper(robot_id=Config.RIGHT_GRIPPER_ID, mode='sim')
+
         torso = GalaxeaR1LiteTorso(robot_id=Config.TORSO_ID, mode='sim')
 
         try:
             # 1. 打开夹爪
-            left_gripper.set_position(1.0)
+            gripper.set_position(1.0)
             time.sleep(0.5)
 
-            # 2. 移到杯子上方
-            
-            left_arm.move_to(arm_x, arm_y, arm_z + 0.15,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
-            left_arm.move_to(arm_x, arm_y, arm_z ,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            # 2. 移到杯子上方 → 下降 → 夹取 → 抬起
+            arm.move_to(arm_x, arm_y, arm_z + 0.15,
+                        GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            arm.move_to(arm_x, arm_y, arm_z,
+                        GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
             time.sleep(0.5)
-            left_gripper.set_position(0.5)
-            left_arm.move_to(arm_x, arm_y, arm_z + 0.15,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            gripper.set_position(0.5)
+            arm.move_to(arm_x, arm_y, arm_z + 0.15,
+                        GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
 
-            # # 3. 下降到抓取位置
-            # self.get_logger().info(f'[3/6] 下降到抓取位置 z={arm_z:.3f}')
-            # left_arm.move_to(arm_x, arm_y, arm_z,
-            #                  GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
-            # time.sleep(1.0)
-
-            # # 4. 闭合夹爪
-            # self.get_logger().info('[4/6] 闭合夹爪')
-            # left_gripper.set_position(0.5)
-            # time.sleep(1.0)
-
-            # # 5. 抬起
-            # lift_z = arm_z + 0.15
-            # self.get_logger().info(f'[5/6] 抬起杯子 z={lift_z:.3f}')
-            # left_arm.move_to(arm_x, arm_y, lift_z,
-            #                  GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
-            # time.sleep(1.0)
-
-            # self.get_logger().info('[6/6] 抓取完成！')
+            self.get_logger().info(f'{side}臂抓取完成！')
 
         finally:
-            left_arm.shutdown()
-            left_gripper.shutdown()
+            arm.shutdown()
+            gripper.shutdown()
             torso.shutdown()
 
 

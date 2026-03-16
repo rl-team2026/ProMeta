@@ -56,10 +56,12 @@ class Config:
     # === 机器人组件 ID ===
     LEFT_ARM_ID = 'r5902741ad49af8ee10fe3cd8e9379aee'
     LEFT_GRIPPER_ID = 'r6ea45fbb101f17a397ca75e73f8781b6'
+    RIGHT_ARM_ID = 'r14aa617ed15cd640b291e44bbdde1e7f'
+    RIGHT_GRIPPER_ID = 'r2ecb8bfe9b14a55d28aca540d75f2d85'
     TORSO_ID = 'r79c097faba19548f47d57a614d803edb'
 
     # === 机械臂坐标偏移（底盘中心 → 机械臂原点） ===
     ARM_OFFSET_X = 0.09           # 机械臂比底盘中心靠前 0.09m
-    ARM_OFFSET_Y = 0.335          # 机械臂在底盘中心左侧 0.335m
+    ARM_OFFSET_Y = 0.335          # 机械臂在底盘中心左右侧 0.335m
     ARM_OFFSET_Z = 0.985         # 机械臂底座高度 0.985m
     GRIPPER_LENGTH = -0.02         # 夹爪长度补偿
