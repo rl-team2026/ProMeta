@@ -58,5 +58,5 @@ class Config:
     # === 机械臂坐标偏移（底盘中心 → 机械臂原点） ===
     ARM_OFFSET_X = 0.09           # 机械臂比底盘中心靠前 0.09m
     ARM_OFFSET_Y = 0.335          # 机械臂在底盘中心左侧 0.335m
-    ARM_OFFSET_Z = 0.985.         # 机械臂底座高度 0.985m
+    ARM_OFFSET_Z = 0.985         # 机械臂底座高度 0.985m
     GRIPPER_LENGTH = -0.02         # 夹爪长度补偿
