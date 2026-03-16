@@ -33,8 +33,8 @@ class Config:
     CMD_VEL_TOPIC    = ns + 'cmd_vel_diff'
 
     # === 双目相机话题 ===
-    LEFT_CAM_TOPIC   = ns + 'r03aaa8_tp_cam_7eb42363ad'
-    RIGHT_CAM_TOPIC  = ns + 'r03aaa8_tp_cam_d44b157f98'
+    LEFT_CAM_TOPIC   = ns + 'r79c097_tp_cam_7eb42363ad'
+    RIGHT_CAM_TOPIC  = ns + 'r79c097_tp_cam_d44b157f98'
 
     # === Frame IDs ===
     rabo_BASE_LINK = "base_link"
@@ -51,12 +51,12 @@ class Config:
     LASER_Z = 0.3                 # 安装位置: 高度 30cm
 
     # === 机器人组件 ID ===
-    LEFT_ARM_ID = 'left_arm'
-    LEFT_GRIPPER_ID = 'left_gripper'
-    TORSO_ID = 'r1_torso'
+    LEFT_ARM_ID = 'r5902741ad49af8ee10fe3cd8e9379aee'
+    LEFT_GRIPPER_ID = 'r6ea45fbb101f17a397ca75e73f8781b6'
+    TORSO_ID = 'r79c097faba19548f47d57a614d803edb'
 
     # === 机械臂坐标偏移（底盘中心 → 机械臂原点） ===
     ARM_OFFSET_X = 0.09           # 机械臂比底盘中心靠前 0.09m
     ARM_OFFSET_Y = 0.335          # 机械臂在底盘中心左侧 0.335m
-    ARM_OFFSET_Z = 0.0            # 高度方向无偏移
-    GRIPPER_LENGTH = 0.07         # 夹爪长度补偿
+    ARM_OFFSET_Z = 1.085            # 高度方向无偏移
+    GRIPPER_LENGTH = -0.02         # 夹爪长度补偿

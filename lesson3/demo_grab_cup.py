@@ -189,30 +189,33 @@ class GrabCupNode(Node):
 
             # 2. 移到杯子上方
             pre_z = arm_z + 0.10
+            print(arm_x, arm_y, pre_z,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
             self.get_logger().info(f'[2/6] 移到预抓取位置 z={pre_z:.3f}')
-            left_arm.move_to(arm_x, arm_y, pre_z,
-                             GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
-            time.sleep(1.0)
-
-            # 3. 下降到抓取位置
-            self.get_logger().info(f'[3/6] 下降到抓取位置 z={arm_z:.3f}')
-            left_arm.move_to(arm_x, arm_y, arm_z,
-                             GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
-            time.sleep(1.0)
-
-            # 4. 闭合夹爪
-            self.get_logger().info('[4/6] 闭合夹爪')
+            left_arm.move_to(arm_x, arm_y, arm_z + 0.15,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            left_arm.move_to(arm_x, arm_y, arm_z ,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            time.sleep(0.5)
             left_gripper.set_position(0.5)
-            time.sleep(1.0)
+            left_arm.move_to(arm_x, arm_y, arm_z + 0.15,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
 
-            # 5. 抬起
-            lift_z = arm_z + 0.15
-            self.get_logger().info(f'[5/6] 抬起杯子 z={lift_z:.3f}')
-            left_arm.move_to(arm_x, arm_y, lift_z,
-                             GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
-            time.sleep(1.0)
+            # # 3. 下降到抓取位置
+            # self.get_logger().info(f'[3/6] 下降到抓取位置 z={arm_z:.3f}')
+            # left_arm.move_to(arm_x, arm_y, arm_z,
+            #                  GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            # time.sleep(1.0)
 
-            self.get_logger().info('[6/6] 抓取完成！')
+            # # 4. 闭合夹爪
+            # self.get_logger().info('[4/6] 闭合夹爪')
+            # left_gripper.set_position(0.5)
+            # time.sleep(1.0)
+
+            # # 5. 抬起
+            # lift_z = arm_z + 0.15
+            # self.get_logger().info(f'[5/6] 抬起杯子 z={lift_z:.3f}')
+            # left_arm.move_to(arm_x, arm_y, lift_z,
+            #                  GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            # time.sleep(1.0)
+
+            # self.get_logger().info('[6/6] 抓取完成！')
 
         finally:
             left_arm.shutdown()
