@@ -65,6 +65,7 @@ def chassis_to_arm(cup_x, cup_y, cup_z):
     arm_x = cup_x - ARM_OFFSET_X - GRIPPER_LENGTH
     arm_y = cup_y - ARM_OFFSET_Y
     arm_z = cup_z - ARM_OFFSET_Z
+    
     return arm_x, arm_y, arm_z
 
 
@@ -173,9 +174,9 @@ class GrabCupNode(Node):
         from rabo_robocap import GalaxeaA1X, GalaxeaG1Gripper, GalaxeaR1LiteTorso
 
         arm_x, arm_y, arm_z = chassis_to_arm(cup_x, cup_y, cup_z)
-        self.get_logger().info(
-            f'机械臂目标: x={arm_x:.3f} y={arm_y:.3f} z={arm_z:.3f}'
-        )
+        # self.get_logger().info(
+        #     f'机械臂目标: x={arm_x:.3f} y={arm_y:.3f} z={arm_z:.3f}'
+        # )
 
         left_arm = GalaxeaA1X(robot_id=Config.LEFT_ARM_ID, mode='sim')
         left_gripper = GalaxeaG1Gripper(robot_id=Config.LEFT_GRIPPER_ID, mode='sim')
@@ -183,12 +184,11 @@ class GrabCupNode(Node):
 
         try:
             # 1. 打开夹爪
-            self.get_logger().info('[1/6] 打开夹爪')
             left_gripper.set_position(1.0)
             time.sleep(0.5)
 
             # 2. 移到杯子上方
-            print(arm_x, arm_y, arm_z,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            
             left_arm.move_to(arm_x, arm_y, arm_z + 0.15,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
             left_arm.move_to(arm_x, arm_y, arm_z ,GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
             time.sleep(0.5)
