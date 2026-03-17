@@ -27,10 +27,11 @@ from config import Config
 # ------------------------------------------------------------------ #
 #  扫描参数
 # ------------------------------------------------------------------ #
-X_MIN, X_MAX = -1.0, 1.0
-Y_MIN, Y_MAX = 0.2, 1.0
-Z_MIN, Z_MAX = 0.0, 0.5
-STEP = 0.01
+X_MIN, X_MAX = 0.0, 0.8
+Y_MIN, Y_MAX = -0.35, 0.35
+Z_MIN, Z_MAX = 0.0, 0.2
+XY_STEP = 0.02
+Z_STEP = 0.04
 
 ROLL, PITCH, YAW = 0.0, 0.0, 0.0
 
@@ -40,13 +41,13 @@ def main():
 
     arm = GalaxeaA1X(robot_id=Config.LEFT_ARM_ID, mode='sim')
 
-    xs = np.arange(X_MIN, X_MAX + STEP / 2, STEP)
-    ys = np.arange(Y_MIN, Y_MAX + STEP / 2, STEP)
-    zs = np.arange(Z_MIN, Z_MAX + STEP / 2, STEP)
+    xs = np.arange(X_MIN, X_MAX + XY_STEP / 2, XY_STEP)
+    ys = np.arange(Y_MIN, Y_MAX + XY_STEP / 2, XY_STEP)
+    zs = np.arange(Z_MIN, Z_MAX + Z_STEP / 2, Z_STEP)
 
     total = len(xs) * len(ys) * len(zs)
     print(f'扫描范围: x[{X_MIN}~{X_MAX}] y[{Y_MIN}~{Y_MAX}] z[{Z_MIN}~{Z_MAX}]')
-    print(f'步长: {STEP} m')
+    print(f'步长: xy={XY_STEP} m, z={Z_STEP} m')
     print(f'总检测点数: {total:,}')
     print()
 
