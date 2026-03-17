@@ -208,6 +208,8 @@ class GrabCupNode(Node):
                     height_offset = float(d/1000)
                     self.get_logger().info(f'{side}臂移动到抓取位置成功！，高度偏移: {height_offset:.3f} m')
                     break
+                else:
+                    self.get_logger().warning(f'{side}臂移动到抓取位置失败，尝试增加高度偏移: {height_offset:.3f} m')
             if not status:
                 self.get_logger().error(f'{side}臂移动到抓取位置失败！')
                 return
