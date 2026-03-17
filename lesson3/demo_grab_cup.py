@@ -199,21 +199,37 @@ class GrabCupNode(Node):
         torso = GalaxeaR1LiteTorso(robot_id=Config.TORSO_ID, mode='sim')
 
         try:
+            status = False
+            height_offset = 0.0
+            for d in range(0,100):
+                if arm.move_to(arm_x, arm_y, height_offset, GRASP_ROLL, GRASP_PITCH, GRASP_YAW):
+                    status = True
+                    height_offset = float(d/1000)
+                    self.get_logger().info(f'{side}臂移动到抓取位置成功！')
+                    break
+            if not status:
+                self.get_logger().error(f'{side}臂移动到抓取位置失败！')
+                return
+            torso.set_height(torso.get_height() - height_offset )  # 抬升躯干，增加抓取空间
             # 1. 打开夹爪
-            gripper.set_position(1.0)
-            time.sleep(0.5)
+            # gripper.set_position(1.0)
+            # time.sleep(0.5)
 
             # 2. 移到杯子上方 → 下降 → 夹取 → 抬起
-            if not ( arm.move_to(arm_x, arm_y, arm_z + 0.15, GRASP_ROLL, GRASP_PITCH, GRASP_YAW)):
-                print(f'{side}臂移动失败！',1)
-            if not arm.move_to(arm_x, arm_y, arm_z, GRASP_ROLL, GRASP_PITCH, GRASP_YAW):
-                print(f'{side}臂移动失败！',2)
-            time.sleep(0.5)
-            gripper.set_position(0.5)
-            if not arm.move_to(arm_x, arm_y, arm_z + 0.15, GRASP_ROLL, GRASP_PITCH, GRASP_YAW):
-                print(f'{side}臂移动失败！',3)
 
-            self.get_logger().info(f'{side}臂抓取完成！')
+
+
+
+            # if not ( arm.move_to(arm_x, arm_y, arm_z + 0.15, GRASP_ROLL, GRASP_PITCH, GRASP_YAW)):
+            #     print(f'{side}臂移动失败！',1)
+            # if not arm.move_to(arm_x, arm_y, arm_z, GRASP_ROLL, GRASP_PITCH, GRASP_YAW):
+            #     print(f'{side}臂移动失败！',2)
+            # time.sleep(0.5)
+            # gripper.set_position(0.5)
+            # if not arm.move_to(arm_x, arm_y, arm_z + 0.15, GRASP_ROLL, GRASP_PITCH, GRASP_YAW):
+            #     print(f'{side}臂移动失败！',3)
+
+            # self.get_logger().info(f'{side}臂抓取完成！')
 
         finally:
             arm.shutdown()
