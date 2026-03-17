@@ -205,11 +205,13 @@ class GrabCupNode(Node):
                 if arm.move_to(arm_x, arm_y, height_offset, GRASP_ROLL, GRASP_PITCH, GRASP_YAW):
                     status = True
                     height_offset = float(d/1000)
-                    self.get_logger().info(f'{side}臂移动到抓取位置成功！')
+                    self.get_logger().info(f'{side}臂移动到抓取位置成功！，高度偏移: {height_offset:.3f} m')
                     break
             if not status:
                 self.get_logger().error(f'{side}臂移动到抓取位置失败！')
                 return
+            
+            gripper.set_position(1.0)
             torso.set_height(torso.get_height() - height_offset )  # 抬升躯干，增加抓取空间
             # 1. 打开夹爪
             # gripper.set_position(1.0)
