@@ -199,9 +199,10 @@ class GrabCupNode(Node):
         torso = GalaxeaR1LiteTorso(robot_id=Config.TORSO_ID, mode='sim')
 
         try:
+            gripper.set_position(1.0)
             status = False
             height_offset = 0.0
-            for d in range(0,100):
+            for d in range(30,300):
                 if arm.move_to(arm_x, arm_y, height_offset, GRASP_ROLL, GRASP_PITCH, GRASP_YAW):
                     status = True
                     height_offset = float(d/1000)
@@ -211,8 +212,12 @@ class GrabCupNode(Node):
                 self.get_logger().error(f'{side}臂移动到抓取位置失败！')
                 return
             
-            gripper.set_position(1.0)
-            torso.set_height(torso.get_height() - height_offset )  # 抬升躯干，增加抓取空间
+            
+            torso.set_height(torso.get_height() - height_offset )# 降低躯干，准备抓取
+            gripper.set_position(0.5)
+            time.sleep(0.5)
+               
+            torso.set_height(torso.get_height() + height_offset )   # 提升躯干，准备抓取
             # 1. 打开夹爪
             # gripper.set_position(1.0)
             # time.sleep(0.5)
