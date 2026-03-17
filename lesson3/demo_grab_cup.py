@@ -204,14 +204,14 @@ class GrabCupNode(Node):
             time.sleep(0.5)
 
             # 2. 移到杯子上方 → 下降 → 夹取 → 抬起
-            arm.move_to(arm_x, arm_y, arm_z + 0.15,
-                        GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
-            arm.move_to(arm_x, arm_y, arm_z,
-                        GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            if not ( arm.move_to(arm_x, arm_y, arm_z + 0.15, GRASP_ROLL, GRASP_PITCH, GRASP_YAW)):
+                print(f'{side}臂移动失败！',1)
+            if not arm.move_to(arm_x, arm_y, arm_z, GRASP_ROLL, GRASP_PITCH, GRASP_YAW):
+                print(f'{side}臂移动失败！',2)
             time.sleep(0.5)
             gripper.set_position(0.5)
-            arm.move_to(arm_x, arm_y, arm_z + 0.15,
-                        GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            if not arm.move_to(arm_x, arm_y, arm_z + 0.15, GRASP_ROLL, GRASP_PITCH, GRASP_YAW):
+                print(f'{side}臂移动失败！',3)
 
             self.get_logger().info(f'{side}臂抓取完成！')
 
