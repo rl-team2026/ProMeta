@@ -61,7 +61,7 @@ class Config:
     TORSO_ID = 'r79c097faba19548f47d57a614d803edb'
 
     # === 机械臂坐标偏移（底盘中心 → 机械臂原点） ===
-    ARM_OFFSET_X = 0.09           # 机械臂比底盘中心靠前 0.09m
+    ARM_OFFSET_X = 0.06           # 机械臂比底盘中心靠前 0.09m
     ARM_OFFSET_Y = 0.335          # 机械臂在底盘中心左右侧 0.335m
     ARM_OFFSET_Z = 0.985         # 机械臂底座高度 0.985m
     GRIPPER_LENGTH = -0.02         # 夹爪长度补偿

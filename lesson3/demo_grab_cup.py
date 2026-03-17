@@ -202,6 +202,10 @@ class GrabCupNode(Node):
             gripper.set_position(1.0)
             torso.set_height(torso.get_height() - 0.15 )
             arm.move_to(arm_x, arm_y, 0.15, GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            time.sleep(0.5)
+            gripper.set_position(0.5)
+            time.sleep(0.5)
+            torso.set_height(torso.get_height() + 0.15 )
 
             # status = False
             # height_offset = 0.0
