@@ -200,27 +200,30 @@ class GrabCupNode(Node):
 
         try:
             gripper.set_position(1.0)
-            status = False
-            height_offset = 0.0
-            for d in range(6,60):
-                if arm.move_to(arm_x, arm_y, height_offset, GRASP_ROLL, GRASP_PITCH, GRASP_YAW):
-                    status = True
-                    height_offset = float(d/200)
-                    self.get_logger().info(f'{side}臂移动到抓取位置成功！，高度偏移: {float(d/200):.3f} m')
-                    break
-                else:
-                    self.get_logger().warning(f'{side}臂移动到抓取位置失败，尝试增加高度偏移: {float(d/200):.3f} m')
-            if not status:
-                self.get_logger().error(f'{side}臂移动到抓取位置失败！')
-                return
+            torso.set_height(torso.get_height() - 0.15 )
+            arm.move_to(arm_x, arm_y, 0.15, GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+
+            # status = False
+            # height_offset = 0.0
+            # for d in range(6,60):
+            #     if arm.move_to(arm_x, arm_y, height_offset, GRASP_ROLL, GRASP_PITCH, GRASP_YAW):
+            #         status = True
+            #         height_offset = float(d/200)
+            #         self.get_logger().info(f'{side}臂移动到抓取位置成功！，高度偏移: {float(d/200):.3f} m')
+            #         break
+            #     else:
+            #         self.get_logger().warning(f'{side}臂移动到抓取位置失败，尝试增加高度偏移: {float(d/200):.3f} m')
+            # if not status:
+            #     self.get_logger().error(f'{side}臂移动到抓取位置失败！')
+            #     return
             
             
-            torso.set_height(torso.get_height() - height_offset )# 降低躯干，准备抓取
-            gripper.set_position(0.5)
-            time.sleep(0.5)
+            # torso.set_height(torso.get_height() - height_offset )# 降低躯干，准备抓取
+            # gripper.set_position(0.5)
+            # time.sleep(0.5)
                
-            torso.set_height(torso.get_height() + height_offset )   # 提升躯干，准备抓取
-            # 1. 打开夹爪
+            # torso.set_height(torso.get_height() + height_offset )   # 提升躯干，准备抓取
+            # # 1. 打开夹爪
             # gripper.set_position(1.0)
             # time.sleep(0.5)
 
