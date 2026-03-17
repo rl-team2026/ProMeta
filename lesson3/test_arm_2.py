@@ -40,9 +40,11 @@ def main():
     x = 0.6
     y = -0.2
     z =0.1
+    T,T_ = arm.pose_check(x, y, z, ROLL, PITCH, YAW)
+    print(T,T_)
+    if T :
+        print(arm.move_to(x, y, z, ROLL, PITCH, YAW))
 
-    print(arm.pose_check(x, y, z, ROLL, PITCH, YAW))
-    
 
 
 if __name__ == '__main__':
