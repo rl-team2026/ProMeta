@@ -63,7 +63,7 @@ def main():
                 checked += 1
 
             # 每完成一行 z 扫描打印进度
-            if checked % 5000 == 0 or checked == total:
+            if checked % 10 == 0 or checked == total:
                 elapsed = time.time() - t_start
                 pct = checked / total * 100
                 speed = checked / elapsed if elapsed > 0 else 0
