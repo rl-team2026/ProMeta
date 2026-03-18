@@ -1,0 +1,7 @@
+numpy
+opencv-python
+onnxruntime
+ultralytics
+scipy
+pyyaml
+matplotlib
