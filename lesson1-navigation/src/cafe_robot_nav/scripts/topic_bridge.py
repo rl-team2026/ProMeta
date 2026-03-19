@@ -119,8 +119,16 @@ class TopicBridge(Node):
     def tf_callback(self, msg: TFMessage):
         """只保留 odom → base_link，重写时间戳和 frame_id。"""
         for transform in msg.transforms:
-            parent = self.map_frame_name(transform.header.frame_id)
-            child = self.map_frame_name(transform.child_frame_id)
+            raw_parent = transform.header.frame_id
+            raw_child = transform.child_frame_id
+            parent = self.map_frame_name(raw_parent)
+            child = self.map_frame_name(raw_child)
+
+            if not hasattr(self, '_tf_debug_logged'):
+                self.get_logger().info(
+                    f'  TF debug: raw="{raw_parent}"->"{raw_child}", '
+                    f'mapped="{parent}"->"{child}"')
+                self._tf_debug_logged = True
 
             if parent == 'odom' and child == 'base_link':
                 transform.header.stamp = self.now()
