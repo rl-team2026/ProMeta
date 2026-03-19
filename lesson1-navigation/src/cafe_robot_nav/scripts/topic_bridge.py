@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-topic_bridge.py - rabo 话题桥接节点
+topic_bridge.py - rabo 话题桥接 + 底盘 SDK 控制节点
 ============================================================================
 
-将 rabo 自定义命名空间下的话题桥接到 Nav2 标准话题。
-纯话题转发，不依赖任何 SDK。
+将 rabo 自定义命名空间下的话题桥接到 Nav2 标准话题，
+并将 /cmd_vel 速度命令转换为底盘 SDK 的 drive/spin 调用。
 
-四条数据流：
+数据流：
 
   1. 激光雷达:  /{ns}/tp_lid_xxx  → [重写时间戳 + frame_id] → /scan
   2. 里程计:    /{ns}/tp_odom_xxx → [重写时间戳 + frame_id] → /odom
   3. TF:        /{ns}/tp_tf       → [过滤 odom→base_link, 重写时间戳 + frame_id] → /tf
-  4. 速度命令:  /nav2_cmd_vel     → /{ns}/cmd_vel_diff
+  4. 速度命令:  /cmd_vel (Twist)  → chassis SDK drive()/spin()/stop()
 
 时间戳策略：
   所有转发的消息时间戳统一改写为当前系统时钟 (wall clock)。
@@ -30,12 +30,14 @@ from geometry_msgs.msg import Twist
 import tf2_ros
 from geometry_msgs.msg import TransformStamped
 from config import Config
+from rabo_robocap import GalaxeaR1LiteChassis
 
 
 class TopicBridge(Node):
-    """桥接 rabo 自定义话题到 Nav2 标准话题。
+    """桥接 rabo 自定义话题到 Nav2 标准话题，通过 SDK 控制底盘。
 
     所有转发消息的时间戳统一改写为系统时钟，不依赖 use_sim_time。
+    速度命令通过底盘 SDK 的 drive/spin 方法执行，不再转发到 rabo 话题。
     """
 
     def __init__(self):
@@ -45,6 +47,15 @@ class TopicBridge(Node):
         self.base_frame = 'base_link'
         self.odom_frame = 'odom'
         self.laser_frame = 'laser_frame'
+
+        # === 底盘 SDK 初始化 ===
+        self.chassis = GalaxeaR1LiteChassis(
+            robot_id=Config.CHASSIS_ROBOT_ID,
+            mode=Config.CHASSIS_MODE,
+        )
+        self.get_logger().info(
+            f'Chassis SDK initialized (id={Config.CHASSIS_ROBOT_ID}, '
+            f'mode={Config.CHASSIS_MODE})')
 
         # === base_link → laser_frame 静态 TF ===
         self.static_tf_broadcaster = tf2_ros.StaticTransformBroadcaster(self)
@@ -65,16 +76,15 @@ class TopicBridge(Node):
             TFMessage, Config.TF_TOPIC, self.tf_callback, 10)
         self.tf_broadcaster = tf2_ros.TransformBroadcaster(self)
 
-        # === 速度命令桥接 (Nav2 → rabo) ===
+        # === 速度命令 → 底盘 SDK ===
         self.cmd_vel_sub = self.create_subscription(
-            Twist, '/nav2_cmd_vel', self.cmd_vel_callback, 10)
-        self.cmd_vel_pub = self.create_publisher(Twist, Config.CMD_VEL_TOPIC, 10)
+            Twist, '/cmd_vel', self.cmd_vel_callback, 10)
 
         self.get_logger().info('TopicBridge initialized')
         self.get_logger().info(f'  Scan: {Config.LASER_SCAN_TOPIC} -> /scan (frame: {self.laser_frame})')
         self.get_logger().info(f'  Odom: {Config.ODOM_TOPIC} -> /odom')
         self.get_logger().info(f'  TF:   {Config.TF_TOPIC} -> /tf')
-        self.get_logger().info(f'  Cmd:  /nav2_cmd_vel -> {Config.CMD_VEL_TOPIC}')
+        self.get_logger().info(f'  Cmd:  /cmd_vel -> chassis SDK (drive/spin)')
 
     def _publish_laser_static_tf(self):
         """发布 base_link → laser_frame 静态变换。"""
@@ -119,7 +129,20 @@ class TopicBridge(Node):
                 self.tf_broadcaster.sendTransform(transform)
 
     def cmd_vel_callback(self, msg: Twist):
-        self.cmd_vel_pub.publish(msg)
+        """将 Twist 分解为 drive/spin/stop 调用。
+
+        底盘只能直行或原地自转，不能同时执行。
+        策略：旋转优先 — 当角速度超过阈值时只旋转，否则只直行。
+        """
+        linear_x = msg.linear.x
+        angular_z = msg.angular.z
+
+        if abs(angular_z) > Config.ANGULAR_PRIORITY_THRESHOLD:
+            self.chassis.spin(angular_z)
+        elif abs(linear_x) > Config.LINEAR_MIN_THRESHOLD:
+            self.chassis.drive(linear_x)
+        else:
+            self.chassis.stop()
 
     def map_frame_name(self, frame_id: str) -> str:
         """将 rabo 内部 frame 名称映射为 Nav2 标准名称。"""
@@ -130,6 +153,12 @@ class TopicBridge(Node):
         if frame_id.startswith('link_') or 'link_' in frame_id:
             return 'base_link'
         return frame_id
+
+
+    def destroy_node(self):
+        """退出时确保底盘停止。"""
+        self.chassis.stop()
+        super().destroy_node()
 
 
 def main(args=None):

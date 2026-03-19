@@ -31,9 +31,16 @@ class Config:
 
     # === rabo 仿真话题 ===
     LASER_SCAN_TOPIC = ns + 'tp_lid_6cd712582955befae5d716dca82aca8b'
-    ODOM_TOPIC       = ns + 'tp_odom_2db583633d0310058a6d9fb04124570f'
-    TF_TOPIC         = ns + 'tp_tf'
-    CMD_VEL_TOPIC    = ns + 'cmd_vel_diff'
+    ODOM_TOPIC       = ns + 're99934_tp_odom_c0b8f659bb'
+    TF_TOPIC         = ns + 're99934_tp_odom_tf_92819cd460'
+
+    # === 底盘 SDK 配置 ===
+    CHASSIS_ROBOT_ID = 're999348215a38fdd48f6bce9ae0c5afc'
+    CHASSIS_MODE     = 'sim'              # 'sim' 或 'real'
+
+    # Twist 分解阈值
+    ANGULAR_PRIORITY_THRESHOLD = 0.05     # rad/s，超过此值优先旋转
+    LINEAR_MIN_THRESHOLD       = 0.01     # m/s，低于此值视为停止
 
     # === 双目相机话题 ===
     LEFT_CAM_TOPIC   = ns + 'r79c097_tp_cam_7eb42363ad'

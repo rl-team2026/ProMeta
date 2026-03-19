@@ -9,7 +9,7 @@ run_mapping.py - SLAM 建图脚本
 启动的节点:
   1. topic_bridge.py           → /scan, /odom, TF(odom→base_link)
   2. async_slam_toolbox_node   → /map, TF(map→odom)
-  3. teleop_twist_keyboard     → 键盘控制 (前台运行，接收键盘输入)
+  3. teleop_twist_keyboard     → 键盘控制 (前台，/cmd_vel → topic_bridge → 底盘SDK)
 
 操作:
   python3 run_mapping.py
@@ -35,9 +35,7 @@ SLAM_CONFIG = os.path.join(CONFIG_DIR, 'slam_toolbox.yaml')
 # 地图保存路径 (固定)
 MAP_PATH = os.path.join(MAPS_DIR, 'map')
 
-# 导入 Config 获取 CMD_VEL_TOPIC (teleop 直接发给 rabo)
 sys.path.insert(0, SCRIPTS_DIR)
-from config import Config
 
 # 建图相关进程名 (用于清除残留)
 MAPPING_PROCESS_NAMES = [
@@ -166,7 +164,6 @@ def main():
     try:
         subprocess.run([
             'ros2', 'run', 'teleop_twist_keyboard', 'teleop_twist_keyboard',
-            '--ros-args', '-r', f'cmd_vel:={Config.CMD_VEL_TOPIC}',
         ])
     except KeyboardInterrupt:
         pass

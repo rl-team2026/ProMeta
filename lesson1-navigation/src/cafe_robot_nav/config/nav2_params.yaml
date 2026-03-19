@@ -86,7 +86,14 @@ controller_server:
       yaw_goal_tolerance: 0.15
 
     FollowPath:
-      plugin: "dwb_core::DWBLocalPlanner"
+      plugin: "nav2_rotation_shim_controller::RotationShimController"
+      primary_controller: "dwb_core::DWBLocalPlanner"
+      angular_dist_threshold: 0.5
+      forward_sampling_distance: 0.5
+      rotate_to_heading_angular_vel: 0.15
+      max_angular_accel: 3.2
+      simulate_ahead_time: 1.0
+      # --- DWB 参数 ---
       debug_trajectory_details: True
       min_vel_x: 0.0
       min_vel_y: 0.0

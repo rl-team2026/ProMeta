@@ -126,15 +126,13 @@ def main():
             '--ros-args', '--params-file', NAV2_PARAMS])
 
     launch(['ros2', 'run', 'nav2_controller', 'controller_server',
-            '--ros-args', '--params-file', NAV2_PARAMS,
-            '-r', 'cmd_vel:=/nav2_cmd_vel'])
+            '--ros-args', '--params-file', NAV2_PARAMS])
 
     launch(['ros2', 'run', 'nav2_planner', 'planner_server',
             '--ros-args', '--params-file', NAV2_PARAMS])
 
     launch(['ros2', 'run', 'nav2_behaviors', 'behavior_server',
-            '--ros-args', '--params-file', NAV2_PARAMS,
-            '-r', 'cmd_vel:=/nav2_cmd_vel'])
+            '--ros-args', '--params-file', NAV2_PARAMS])
 
     launch(['ros2', 'run', 'nav2_bt_navigator', 'bt_navigator',
             '--ros-args', '--params-file', NAV2_PARAMS])
