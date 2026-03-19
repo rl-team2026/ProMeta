@@ -154,18 +154,20 @@ class TopicBridge(Node):
 
     def map_frame_name(self, frame_id: str) -> str:
         """将 rabo 内部 frame 名称映射为 Nav2 标准名称。"""
-        if frame_id == 'odom' or 'odom' in frame_id.lower():
+        fid = frame_id.lower()
+        if 'odom' in fid:
             return 'odom'
-        if frame_id == Config.rabo_BASE_LINK:
-            return 'base_link'
-        if frame_id.startswith('link_') or 'link_' in frame_id:
+        if 'base' in fid or 'link_' in fid:
             return 'base_link'
         return frame_id
 
 
     def destroy_node(self):
         """退出时确保底盘停止。"""
-        self.chassis.stop()
+        try:
+            self.chassis.stop()
+        except Exception:
+            pass
         super().destroy_node()
 
 
