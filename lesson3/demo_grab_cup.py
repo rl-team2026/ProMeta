@@ -199,14 +199,17 @@ class GrabCupNode(Node):
         torso = GalaxeaR1LiteTorso(robot_id=Config.TORSO_ID, mode='sim')
 
         try:
+            arm.move_to(arm_x, arm_y, 0.15, GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
             gripper.set_position(1.0)
             torso.set_height(torso.get_height() - 0.15 )
-            arm.move_to(arm_x, arm_y, 0.15, GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
             time.sleep(0.5)
             gripper.set_position(0.5)
             time.sleep(0.5)
             torso.set_height(torso.get_height() + 0.15 )
-            arm.move_to(0.2, -0.34, 0.25, GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            if use_left:
+                arm.move_to(0.2, -0.34, 0.25, GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
+            else:
+                arm.move_to(0.2, 0.34, 0.25, GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
 
             # status = False
             # height_offset = 0.0
