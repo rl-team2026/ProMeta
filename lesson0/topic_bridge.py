@@ -60,9 +60,10 @@ class TopicBridge(Node):
             LaserScan, Config.LASER_SCAN_TOPIC, self.scan_callback, 10)
         self.scan_pub = self.create_publisher(LaserScan, '/scan', 10)
 
-        # === /cmd_vel → SDK drive()/spin() ===
+        # === /cmd_vel → SDK drive()/spin() (带迟滞防抖) ===
         self._cmd_vel_mode = 'stop'
         self._last_cmd_time = 0.0
+        self._mode_switch_time = 0.0
         self.cmd_vel_sub = self.create_subscription(
             Twist, '/cmd_vel', self._cmd_vel_callback, 10)
         self.create_timer(0.5, self._cmd_vel_watchdog)
@@ -108,22 +109,51 @@ class TopicBridge(Node):
     def now(self):
         return self.get_clock().now().to_msg()
 
+    # 迟滞阈值：避免 spin/drive 频繁切换（每次切换底盘速度归零）
+    SPIN_ENTER_THRESHOLD = 0.3    # 从 drive/stop 进入 spin 需要的角速度
+    SPIN_EXIT_THRESHOLD = 0.05    # 从 spin 退回 drive 的角速度
+    MODE_HOLD_TIME = 0.5          # 最小模式保持时间(秒)
+
     def _cmd_vel_callback(self, msg: Twist):
-        """将 /cmd_vel 转换为 SDK drive()/spin() 调用。"""
-        self._last_cmd_time = _time.time()
+        """将 /cmd_vel 转换为 SDK drive()/spin() 调用（带迟滞防抖）。"""
+        now = _time.time()
+        self._last_cmd_time = now
         angular_z = msg.angular.z
         linear_x = msg.linear.x
 
-        if abs(angular_z) > Config.ANGULAR_PRIORITY_THRESHOLD:
-            self.chassis.spin(angular_z)
-            self._cmd_vel_mode = 'spin'
-        elif abs(linear_x) > Config.LINEAR_MIN_THRESHOLD:
-            self.chassis.drive(linear_x)
-            self._cmd_vel_mode = 'drive'
-        else:
-            if self._cmd_vel_mode != 'stop':
+        # 最小保持时间内不切换模式，只更新同模式速度
+        if now - self._mode_switch_time < self.MODE_HOLD_TIME:
+            if self._cmd_vel_mode == 'spin':
+                self.chassis.spin(angular_z)
+            elif self._cmd_vel_mode == 'drive':
+                self.chassis.drive(linear_x)
+            return
+
+        if self._cmd_vel_mode == 'spin':
+            # spin 模式: 角速度低于退出阈值才切回 drive
+            if abs(angular_z) < self.SPIN_EXIT_THRESHOLD and abs(linear_x) > Config.LINEAR_MIN_THRESHOLD:
+                self.chassis.drive(linear_x)
+                self._cmd_vel_mode = 'drive'
+                self._mode_switch_time = now
+            elif abs(angular_z) >= self.SPIN_EXIT_THRESHOLD:
+                self.chassis.spin(angular_z)
+            else:
                 self.chassis.stop()
                 self._cmd_vel_mode = 'stop'
+                self._mode_switch_time = now
+        else:
+            # drive/stop 模式: 角速度超过进入阈值才切到 spin
+            if abs(angular_z) > self.SPIN_ENTER_THRESHOLD:
+                self.chassis.spin(angular_z)
+                self._cmd_vel_mode = 'spin'
+                self._mode_switch_time = now
+            elif abs(linear_x) > Config.LINEAR_MIN_THRESHOLD:
+                self.chassis.drive(linear_x)
+                self._cmd_vel_mode = 'drive'
+            else:
+                if self._cmd_vel_mode != 'stop':
+                    self.chassis.stop()
+                    self._cmd_vel_mode = 'stop'
 
     def _cmd_vel_watchdog(self):
         if _time.time() - self._last_cmd_time > 2.0 and self._cmd_vel_mode != 'stop':
