@@ -35,7 +35,7 @@ NAV2_PARAMS = os.path.join(BASE_DIR, 'config', 'nav2_params.yaml')
 
 # 需要清理的进程名
 PROCESS_NAMES = [
-    'map_server', 'planner_server', 'controller_server',
+    'map_server', 'amcl', 'planner_server', 'controller_server',
     'behavior_server', 'bt_navigator', 'lifecycle_manager', 'topic_bridge',
 ]
 
