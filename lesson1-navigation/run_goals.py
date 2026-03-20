@@ -91,6 +91,12 @@ def main():
     rclpy.init()
     navigator = BasicNavigator()
 
+    # 持续订阅 /odom 用于诊断对比
+    latest_odom = [None]
+    def _odom_cb(msg):
+        latest_odom[0] = msg
+    odom_sub = navigator.create_subscription(Odometry, '/odom', _odom_cb, 10)
+
     # 用当前 odom 位置设置 AMCL 初始位姿
     set_initial_pose_from_odom(navigator)
 
@@ -108,10 +114,16 @@ def main():
         while not navigator.isTaskComplete():
             feedback = navigator.getFeedback()
             if feedback:
-                pos = feedback.current_pose.pose.position
+                fp = feedback.current_pose.pose.position
                 dist = feedback.distance_remaining
-                print(f'  Position: ({pos.x:.2f}, {pos.y:.2f}), '
-                      f'remaining: {dist:.2f}m')
+                # 同时打印 odom 位置对比
+                odom_str = '?'
+                if latest_odom[0]:
+                    op = latest_odom[0].pose.pose.position
+                    odom_str = f'({op.x:.2f}, {op.y:.2f})'
+                print(f'  Nav2=({fp.x:.2f}, {fp.y:.2f})  '
+                      f'Odom={odom_str}  '
+                      f'remaining={dist:.2f}m')
             time.sleep(2)
 
         result = navigator.getResult()
@@ -122,6 +134,7 @@ def main():
         elif result == TaskResult.FAILED:
             print(f'  Goal {i + 1} failed.\n')
 
+    navigator.destroy_subscription(odom_sub)
     print('All goals finished!')
     rclpy.shutdown()
 

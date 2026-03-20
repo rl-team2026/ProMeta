@@ -15,6 +15,9 @@ topic_bridge.py - rabo 话题桥接 + 底盘 SDK 控制节点
 ============================================================================
 """
 
+import math
+import time as _time
+
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import LaserScan
@@ -58,6 +61,9 @@ class TopicBridge(Node):
         self.odom_pub = self.create_publisher(Odometry, '/odom', 10)
         self.tf_broadcaster = tf2_ros.TransformBroadcaster(self)
         self.create_timer(0.02, self._poll_chassis_data)  # 50Hz
+
+        # === 诊断日志 ===
+        self._last_odom_log_time = 0.0
 
         # === 速度命令 → 底盘 SDK ===
         self._last_cmd = None  # 避免重复发送相同命令
@@ -147,6 +153,18 @@ class TopicBridge(Node):
 
         self.tf_broadcaster.sendTransform(t)
 
+        # --- 每2秒打印一次 odom 位置 ---
+        now_sec = _time.time()
+        if now_sec - self._last_odom_log_time >= 2.0:
+            yaw = math.atan2(
+                2.0 * ori['w'] * ori['z'],
+                1.0 - 2.0 * ori['z'] * ori['z'])
+            self.get_logger().info(
+                f'[ODOM] pos=({pos["x"]:.3f}, {pos["y"]:.3f}) '
+                f'yaw={yaw:.3f} '
+                f'vel=({lv["x"]:.3f}, {av["z"]:.3f})')
+            self._last_odom_log_time = now_sec
+
     def cmd_vel_callback(self, msg: Twist):
         """将 Twist 分解为 drive/spin/stop 调用。
 
@@ -168,6 +186,10 @@ class TopicBridge(Node):
 
         if cmd == self._last_cmd:
             return
+
+        self.get_logger().info(
+            f'[CMD] {self._last_cmd} -> {cmd}  '
+            f'(raw: linear={linear_x:.4f}, angular={angular_z:.4f})')
         self._last_cmd = cmd
 
         if cmd[0] == 'spin':
