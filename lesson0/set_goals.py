@@ -38,6 +38,7 @@ HELP_TEXT = """
 ║  A / D  :  左转 / 右转               ║
 ║  Space  :  停止                      ║
 ║  R      :  记录当前位置为目标点        ║
+║  I      :  手动输入目标位置            ║
 ║  L      :  列出已记录的目标点          ║
 ║  X      :  删除最后一个目标点          ║
 ║  Q      :  保存并退出                 ║
@@ -177,6 +178,30 @@ def main():
                         print(f'  [OK] 已记录: {name.strip()} ({x:+.3f}, {y:+.3f})')
                     else:
                         print('\n  [WARN] 无法获取当前位置')
+                elif key_lower == 'i':
+                    chassis.stop()
+                    try:
+                        x_str = kb.read_line('\n  输入 x 坐标: ')
+                        y_str = kb.read_line('  输入 y 坐标: ')
+                        yaw_str = kb.read_line('  输入 yaw 角度(度, 回车默认0): ')
+                        x = float(x_str)
+                        y = float(y_str)
+                        yaw_deg = float(yaw_str) if yaw_str.strip() else 0.0
+                        yaw = math.radians(yaw_deg)
+                        name = kb.read_line(
+                            f'  输入目标名称 (回车使用 goal_{len(goals)}): ')
+                        if not name.strip():
+                            name = f'goal_{len(goals)}'
+                        goals.append({
+                            'name': name.strip(),
+                            'x': round(x, 4),
+                            'y': round(y, 4),
+                            'yaw': round(yaw, 4),
+                        })
+                        print(f'  [OK] 已添加: {name.strip()} '
+                              f'({x:+.3f}, {y:+.3f}, yaw={yaw_deg:+.1f}°)')
+                    except ValueError:
+                        print('  [ERROR] 输入无效，请输入数字')
                 elif key_lower == 'l':
                     print_goals(goals)
                 elif key_lower == 'x':
