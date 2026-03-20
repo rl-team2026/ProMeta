@@ -17,16 +17,18 @@ import yaml
 import subprocess
 import argparse
 
+import threading
+
 import rclpy
 from rclpy.node import Node
 from rclpy.action import ActionClient
 from geometry_msgs.msg import PoseStamped, Twist
+from nav_msgs.msg import Odometry
 from nav2_msgs.action import NavigateToPose
 from action_msgs.msg import GoalStatus
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from config import Config
-from rabo_robocap import GalaxeaR1LiteChassis
 
 # ─── 参数 ───
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -80,13 +82,41 @@ def wait_for_node(node_name, timeout=30):
 
 
 class NavigationClient(Node):
-    """Nav2 NavigateToPose 动作客户端"""
+    """Nav2 NavigateToPose 动作客户端 + odom 订阅 + cmd_vel 发布"""
 
     def __init__(self):
         super().__init__('navigation_client')
         self.action_client = ActionClient(
             self, NavigateToPose, 'navigate_to_pose')
         self.cmd_vel_pub = self.create_publisher(Twist, '/cmd_vel', 10)
+
+        # 订阅 /odom 获取位姿（由 topic_bridge 发布）
+        self._odom_data = None
+        self.create_subscription(Odometry, '/odom', self._odom_cb, 10)
+
+    def _odom_cb(self, msg):
+        self._odom_data = msg
+
+    def get_pose(self):
+        """返回 (x, y, yaw) 或 (None, None, None)。"""
+        msg = self._odom_data
+        if msg is None:
+            return None, None, None
+        pos = msg.pose.pose.position
+        ori = msg.pose.pose.orientation
+        yaw = math.atan2(2.0 * ori.w * ori.z, 1.0 - 2.0 * ori.z ** 2)
+        return pos.x, pos.y, yaw
+
+    def send_cmd_vel(self, linear_x=0.0, angular_z=0.0):
+        msg = Twist()
+        msg.linear.x = linear_x
+        msg.angular.z = angular_z
+        self.cmd_vel_pub.publish(msg)
+
+    def stop(self):
+        for _ in range(5):
+            self.send_cmd_vel()
+            time.sleep(0.1)
 
     def wait_for_server(self, timeout=30.0):
         return self.action_client.wait_for_server(timeout_sec=timeout)
@@ -107,7 +137,9 @@ class NavigationClient(Node):
 
         future = self.action_client.send_goal_async(
             goal_msg, feedback_callback=self.feedback_callback)
-        rclpy.spin_until_future_complete(self, future)
+        # 等待 goal handle（spin 线程在后台处理回调）
+        while not future.done():
+            time.sleep(0.05)
         goal_handle = future.result()
 
         if not goal_handle.accepted:
@@ -116,13 +148,12 @@ class NavigationClient(Node):
 
         self.get_logger().info('目标已接受，导航中 ...')
         result_future = goal_handle.get_result_async()
-        rclpy.spin_until_future_complete(self, result_future)
+        while not result_future.done():
+            time.sleep(0.1)
         result = result_future.result()
 
-        # 导航结束，连续发送零速停车确保底盘收到
-        for _ in range(5):
-            self.cmd_vel_pub.publish(Twist())
-            time.sleep(0.1)
+        # 导航结束，停车
+        self.stop()
 
         if result.status == GoalStatus.STATUS_SUCCEEDED:
             self.get_logger().info('导航成功!')
@@ -154,83 +185,76 @@ def normalize_angle(a):
 
 XY_TOL = 0.05
 YAW_TOL = math.radians(5)
+SPIN_SPEED = 0.4
 DRIVE_SPEED = 0.075
-SPIN_SPEED = 0.1
 POLL_RATE = 0.05
 
 
-def _get_pose(chassis):
-    odom = chassis.get_odom_data()
-    if odom is None:
-        return None, None, None
-    return odom['position']['x'], odom['position']['y'], get_odom_yaw(odom['orientation'])
-
-
-def _spin_to(chassis, target_yaw):
-    """原地转到目标航向。"""
+def _spin_to(nav, target_yaw):
+    """原地转到目标航向，通过 /cmd_vel 控制。"""
     while True:
-        x, y, yaw = _get_pose(chassis)
+        x, y, yaw = nav.get_pose()
         if yaw is None:
             time.sleep(POLL_RATE)
             continue
         err = normalize_angle(target_yaw - yaw)
         if abs(err) < YAW_TOL:
-            chassis.stop()
+            nav.send_cmd_vel()
             return
         speed = max(0.03, min(SPIN_SPEED, abs(err) * 0.5))
-        chassis.spin(speed if err > 0 else -speed)
+        nav.send_cmd_vel(angular_z=speed if err > 0 else -speed)
         time.sleep(POLL_RATE)
 
 
-def _drive_to(chassis, tx, ty):
-    """直行到目标点（先转向再走）。"""
+def _drive_to(nav, tx, ty):
+    """直行到目标点（先转向再走），通过 /cmd_vel 控制。"""
     while True:
-        x, y, yaw = _get_pose(chassis)
+        x, y, yaw = nav.get_pose()
         if x is None:
             time.sleep(POLL_RATE)
             continue
         dx, dy = tx - x, ty - y
         dist = math.sqrt(dx * dx + dy * dy)
         if dist < XY_TOL:
-            chassis.stop()
+            nav.send_cmd_vel()
             return
         heading = math.atan2(dy, dx)
         h_err = abs(normalize_angle(heading - yaw))
         if h_err > 0.15:
-            chassis.stop()
-            _spin_to(chassis, heading)
+            nav.send_cmd_vel()
+            _spin_to(nav, heading)
         speed = max(0.02, min(DRIVE_SPEED, dist * 0.3))
-        chassis.drive(speed)
+        nav.send_cmd_vel(linear_x=speed)
         time.sleep(POLL_RATE)
 
 
-def fine_tune_to_goal(chassis, goal_x, goal_y, goal_yaw, hold_time=2.0):
-    """Nav2 完成后，用底盘 SDK 精确微调到目标姿态并保持 hold_time 秒。"""
+def fine_tune_to_goal(nav, goal_x, goal_y, goal_yaw, hold_time=2.0):
+    """Nav2 完成后，通过 /cmd_vel 精确微调到目标姿态并保持 hold_time 秒。"""
     print('  [微调] 精确定位中...')
 
     # 1. 走到目标位置
-    x, y, yaw = _get_pose(chassis)
+    x, y, yaw = nav.get_pose()
     if x is not None:
         dist = math.sqrt((goal_x - x) ** 2 + (goal_y - y) ** 2)
         if dist >= XY_TOL:
             print(f'  [微调] 位置偏差 {dist:.3f}m，修正中...')
-            _drive_to(chassis, goal_x, goal_y)
+            _drive_to(nav, goal_x, goal_y)
 
     # 2. 转到目标航向
-    x, y, yaw = _get_pose(chassis)
+    x, y, yaw = nav.get_pose()
     if yaw is not None:
         yaw_err = abs(normalize_angle(goal_yaw - yaw))
         if yaw_err >= YAW_TOL:
             print(f'  [微调] 航向偏差 {math.degrees(yaw_err):.1f}°，修正中...')
-            _spin_to(chassis, goal_yaw)
+            _spin_to(nav, goal_yaw)
 
-    chassis.stop()
+    nav.send_cmd_vel()
 
     # 3. 验证：在目标姿态保持 hold_time 秒
     print(f'  [验证] 等待保持 {hold_time:.0f}s...')
     in_tol_since = time.time()
     while True:
-        x, y, yaw = _get_pose(chassis)
+        x, y, yaw = nav.get_pose()
         if x is None:
             time.sleep(POLL_RATE)
             continue
@@ -250,12 +274,11 @@ def fine_tune_to_goal(chassis, goal_x, goal_y, goal_yaw, hold_time=2.0):
             print(f'\r  [验证] dist={dist:.3f}m yaw={math.degrees(yaw_err):.1f}° '
                   f'偏移，重新微调  ', end='', flush=True)
             print()
-            # 重新微调
             if dist >= XY_TOL:
-                _drive_to(chassis, goal_x, goal_y)
+                _drive_to(nav, goal_x, goal_y)
             if yaw_err >= YAW_TOL:
-                _spin_to(chassis, goal_yaw)
-            chassis.stop()
+                _spin_to(nav, goal_yaw)
+            nav.send_cmd_vel()
             in_tol_since = time.time()
 
         time.sleep(POLL_RATE)
@@ -317,7 +340,6 @@ def main():
 
     rclpy.init()
     nav_client = None
-    chassis = None
 
     try:
         print('============================================')
@@ -333,10 +355,6 @@ def main():
         print('[2/4] 启动 Topic Bridge...')
         launch([sys.executable, 'topic_bridge.py'], cwd=BASE_DIR)
         time.sleep(3)
-
-        # 创建底盘实例用于 odom 读取和验证
-        chassis = GalaxeaR1LiteChassis(
-            robot_id=Config.CHASSIS_ROBOT_ID, mode=Config.CHASSIS_MODE)
 
         # Step 2: 启动 Nav2 各节点 (无 AMCL，定位由 topic_bridge 的 odom 提供)
         print('[3/4] 启动 Nav2 节点...')
@@ -374,6 +392,10 @@ def main():
 
         # 等待 NavigateToPose action server
         nav_client = NavigationClient()
+        # 启动 spin 线程接收 /odom 数据
+        spin_thread = threading.Thread(
+            target=lambda: rclpy.spin(nav_client), daemon=True)
+        spin_thread.start()
         print('[INFO] 等待 NavigateToPose action server...')
         if not nav_client.wait_for_server(timeout=30.0):
             print('[ERROR] Nav2 动作服务器连接超时')
@@ -390,8 +412,8 @@ def main():
 
             nav_client.send_goal(goal['x'], goal['y'], goal['yaw'])
 
-            # Nav2 完成后，用底盘 SDK 精确微调到目标姿态
-            success = fine_tune_to_goal(chassis, goal['x'], goal['y'], goal['yaw'])
+            # Nav2 完成后，通过 /cmd_vel 精确微调到目标姿态
+            success = fine_tune_to_goal(nav_client, goal['x'], goal['y'], goal['yaw'])
             print(f'[{"OK" if success else "WARN"}] '
                   f'{"已到达" if success else "未能到达"}: {goal["name"]}')
 
@@ -404,13 +426,9 @@ def main():
     except KeyboardInterrupt:
         print('\n[INFO] Ctrl+C 中断')
     finally:
-        # 等待底盘完全停止后再清理
         time.sleep(1)
-        if chassis:
-            chassis.stop()
-            time.sleep(0.3)
-            chassis.shutdown()
         if nav_client:
+            nav_client.stop()
             nav_client.destroy_node()
         cleanup_procs()
         rclpy.shutdown()
