@@ -72,8 +72,8 @@ controller_server:
 
     progress_checker:
       plugin: nav2_controller::SimpleProgressChecker
-      required_movement_radius: 0.5
-      movement_time_allowance: 10.0
+      required_movement_radius: 0.05
+      movement_time_allowance: 30.0
 
     goal_checker:
       plugin: nav2_controller::SimpleGoalChecker
@@ -81,35 +81,24 @@ controller_server:
       yaw_goal_tolerance: 0.25
       stateful: true
 
-    # RotationShim: 先原地旋转对准方向，再走直线 —— 适合只能直行/自转的底盘
+    # RPP + use_rotate_to_heading: 先原地转到朝向再直行，适合 spin/drive 底盘
     FollowPath:
-      plugin: nav2_rotation_shim_controller::RotationShimController
-      primary_controller: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
-      angular_dist_threshold: 0.5
-      forward_sampling_distance: 0.5
-      rotate_to_heading_angular_vel: 0.3
-      max_angular_accel: 0.2        # SDK: ANGULAR_ACCEL = 0.2 rad/s²
-      simulate_ahead_time: 1.0
-
-      # RegulatedPurePursuit
-      desired_linear_vel: 0.15
-      lookahead_dist: 0.4
+      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      desired_linear_vel: 0.10
+      lookahead_dist: 0.6
       min_lookahead_dist: 0.3
       max_lookahead_dist: 0.9
       lookahead_time: 1.5
-      rotate_to_heading_min_angle: 0.5
-      transform_tolerance: 0.1
-      use_velocity_scaled_lookahead_dist: false
-      min_approach_linear_velocity: 0.05
-      approach_velocity_scaling_dist: 0.6
-      use_collision_detection: true
-      max_allowed_time_to_collision_up_to_carrot: 1.0
+      use_rotate_to_heading: true
+      rotate_to_heading_min_angle: 0.15
+      rotate_to_heading_angular_vel: 0.15
+      max_angular_accel: 3.2
       use_regulated_linear_velocity_scaling: true
+      regulated_linear_scaling_min_radius: 0.4
+      regulated_linear_scaling_min_speed: 0.03
       use_cost_regulated_linear_velocity_scaling: false
-      regulated_linear_scaling_min_radius: 0.9
-      regulated_linear_scaling_min_speed: 0.05
-      allow_reversing: false
-      max_robot_pose_search_dist: 10.0
+      max_allowed_time_to_collision_up_to_carrot: 1.0
+      transform_tolerance: 0.5
 
 local_costmap:
   local_costmap:
