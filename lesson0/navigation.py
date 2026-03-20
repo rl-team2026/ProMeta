@@ -26,6 +26,7 @@ from action_msgs.msg import GoalStatus
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from config import Config
+from rabo_robocap import GalaxeaR1LiteChassis
 
 # ─── 参数 ───
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -138,6 +139,62 @@ class NavigationClient(Node):
               end='', flush=True)
 
 
+def get_odom_yaw(ori):
+    """从 odom orientation 字典提取 yaw。"""
+    return math.atan2(2.0 * ori['w'] * ori['z'], 1.0 - 2.0 * ori['z'] ** 2)
+
+
+def normalize_angle(a):
+    while a > math.pi:
+        a -= 2 * math.pi
+    while a < -math.pi:
+        a += 2 * math.pi
+    return a
+
+
+def verify_goal(chassis, goal_x, goal_y, goal_yaw,
+                xy_tol=0.05, yaw_tol=math.radians(5), hold_time=2.0, timeout=30.0):
+    """用 odom 数据验证机器人是否稳定停在目标姿态 hold_time 秒。"""
+    in_tolerance_since = None
+    start = time.time()
+
+    while time.time() - start < timeout:
+        odom = chassis.get_odom_data()
+        if odom is None:
+            time.sleep(0.05)
+            continue
+
+        x = odom['position']['x']
+        y = odom['position']['y']
+        yaw = get_odom_yaw(odom['orientation'])
+
+        dx = goal_x - x
+        dy = goal_y - y
+        dist = math.sqrt(dx * dx + dy * dy)
+        yaw_err = abs(normalize_angle(goal_yaw - yaw))
+
+        ok = dist < xy_tol and yaw_err < yaw_tol
+
+        if ok:
+            if in_tolerance_since is None:
+                in_tolerance_since = time.time()
+            held = time.time() - in_tolerance_since
+            print(f'\r  [验证] dist={dist:.3f}m yaw_err={math.degrees(yaw_err):.1f}° '
+                  f'保持 {held:.1f}/{hold_time:.1f}s  ', end='', flush=True)
+            if held >= hold_time:
+                print()
+                return True
+        else:
+            in_tolerance_since = None
+            print(f'\r  [验证] dist={dist:.3f}m yaw_err={math.degrees(yaw_err):.1f}° '
+                  f'未达标  ', end='', flush=True)
+
+        time.sleep(0.05)
+
+    print()
+    return False
+
+
 def load_goals():
     if not os.path.exists(GOALS_FILE):
         print(f'[ERROR] 目标文件不存在: {GOALS_FILE}')
@@ -194,6 +251,7 @@ def main():
 
     rclpy.init()
     nav_client = None
+    chassis = None
 
     try:
         print('============================================')
@@ -209,6 +267,10 @@ def main():
         print('[2/4] 启动 Topic Bridge...')
         launch([sys.executable, 'topic_bridge.py'], cwd=BASE_DIR)
         time.sleep(3)
+
+        # 创建底盘实例用于 odom 读取和验证
+        chassis = GalaxeaR1LiteChassis(
+            robot_id=Config.CHASSIS_ROBOT_ID, mode=Config.CHASSIS_MODE)
 
         # Step 2: 启动 Nav2 各节点 (无 AMCL，定位由 topic_bridge 的 odom 提供)
         print('[3/4] 启动 Nav2 节点...')
@@ -260,8 +322,12 @@ def main():
                   f'yaw={math.degrees(goal["yaw"]):+.1f}°')
             print(f'{"="*50}')
 
-            success = nav_client.send_goal(goal['x'], goal['y'], goal['yaw'])
-            print(f'\n[{"OK" if success else "WARN"}] '
+            nav_client.send_goal(goal['x'], goal['y'], goal['yaw'])
+
+            # 用 odom 验证：在目标姿态停留 2s 才算成功
+            print(f'\n  Nav2 完成，开始 odom 验证...')
+            success = verify_goal(chassis, goal['x'], goal['y'], goal['yaw'])
+            print(f'[{"OK" if success else "WARN"}] '
                   f'{"已到达" if success else "未能到达"}: {goal["name"]}')
 
             if i < len(nav_goals) - 1:
@@ -275,6 +341,10 @@ def main():
     finally:
         # 等待底盘完全停止后再清理
         time.sleep(1)
+        if chassis:
+            chassis.stop()
+            time.sleep(0.3)
+            chassis.shutdown()
         if nav_client:
             nav_client.destroy_node()
         cleanup_procs()
