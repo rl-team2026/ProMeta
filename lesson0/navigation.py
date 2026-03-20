@@ -118,8 +118,10 @@ class NavigationClient(Node):
         rclpy.spin_until_future_complete(self, result_future)
         result = result_future.result()
 
-        # 导航结束，发送零速停车
-        self.cmd_vel_pub.publish(Twist())
+        # 导航结束，连续发送零速停车确保底盘收到
+        for _ in range(5):
+            self.cmd_vel_pub.publish(Twist())
+            time.sleep(0.1)
 
         if result.status == GoalStatus.STATUS_SUCCEEDED:
             self.get_logger().info('导航成功!')
@@ -271,6 +273,8 @@ def main():
     except KeyboardInterrupt:
         print('\n[INFO] Ctrl+C 中断')
     finally:
+        # 等待底盘完全停止后再清理
+        time.sleep(1)
         if nav_client:
             nav_client.destroy_node()
         cleanup_procs()

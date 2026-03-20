@@ -30,8 +30,8 @@ controller_server:
 
     goal_checker:
       plugin: nav2_controller::SimpleGoalChecker
-      xy_goal_tolerance: 0.20
-      yaw_goal_tolerance: 0.35
+      xy_goal_tolerance: 0.05
+      yaw_goal_tolerance: 0.087
       stateful: true
 
     # RPP + use_rotate_to_heading: 先原地转到朝向再直行，适合 spin/drive 底盘
