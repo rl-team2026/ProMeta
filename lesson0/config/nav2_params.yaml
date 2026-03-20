@@ -37,7 +37,7 @@ controller_server:
     # RPP + use_rotate_to_heading: 先原地转到朝向再直行，适合 spin/drive 底盘
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
-      desired_linear_vel: 0.10
+      desired_linear_vel: 0.15
       lookahead_dist: 0.6
       min_lookahead_dist: 0.3
       max_lookahead_dist: 0.9
