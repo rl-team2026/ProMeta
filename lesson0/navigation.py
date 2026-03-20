@@ -169,13 +169,13 @@ def launch_nav2():
         print('请先运行 mapping.py 建图')
         return None
     cmd = [
-        'ros2', 'launch', 'nav2_bringup', 'navigation_launch.py',
+        'ros2', 'launch', 'nav2_bringup', 'bringup_launch.py',
         f'map:={MAP_YAML}',
         f'params_file:={NAV2_PARAMS}',
         'use_sim_time:=true',
     ]
-    print('[INFO] 启动 Nav2 ...')
-    return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print('[INFO] 启动 Nav2 (bringup: 定位 + 导航) ...')
+    return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
 
 def main():
