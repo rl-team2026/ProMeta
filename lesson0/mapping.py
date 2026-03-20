@@ -24,7 +24,7 @@ from config import Config
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SLAM_PARAMS = os.path.join(BASE_DIR, 'config', 'slam_params.yaml')
 MAP_SAVE_DIR = os.path.join(BASE_DIR, 'maps')
-MAP_PATH = os.path.join(MAP_SAVE_DIR, 'cafe_map')
+MAP_PATH = os.path.join(MAP_SAVE_DIR, 'map')
 
 # 需要清理的进程名
 MAPPING_PROCESS_NAMES = [

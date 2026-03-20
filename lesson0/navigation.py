@@ -30,7 +30,7 @@ from config import Config
 
 # ─── 参数 ───
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MAP_YAML = os.path.join(BASE_DIR, 'maps', 'cafe_map.yaml')
+MAP_YAML = os.path.join(BASE_DIR, 'maps', 'map.yaml')
 GOALS_FILE = os.path.join(BASE_DIR, 'config', 'goals.yaml')
 NAV2_PARAMS = os.path.join(BASE_DIR, 'config', 'nav2_params.yaml')
 
@@ -169,14 +169,17 @@ def set_initial_pose():
                 "orientation": {"x": 0.0, "y": 0.0, "z": oz, "w": ow}
             }, "covariance": [0.0] * 36}
         })
-        for _ in range(3):
-            subprocess.run([
-                'ros2', 'topic', 'pub', '--once',
-                '/initialpose',
-                'geometry_msgs/msg/PoseWithCovarianceStamped',
-                pose_msg,
-            ], capture_output=True, timeout=10)
-            time.sleep(2)
+        for attempt in range(3):
+            try:
+                subprocess.run([
+                    'ros2', 'topic', 'pub', '--once',
+                    '/initialpose',
+                    'geometry_msgs/msg/PoseWithCovarianceStamped',
+                    pose_msg,
+                ], capture_output=True, timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+            time.sleep(1)
         print('  初始位姿已设置')
     except Exception as e:
         print(f'  WARNING: 无法设置初始位姿: {e}')
