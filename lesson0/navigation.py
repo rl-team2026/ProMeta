@@ -194,7 +194,8 @@ POLL_RATE = 0.05
 
 
 def _spin_to(nav, target_yaw):
-    """原地转到目标航向，通过 /cmd_vel 控制。"""
+    """原地转到目标航向，通过 /cmd_vel 控制。
+    最小角速度必须 > topic_bridge 的 SPIN_ENTER_THRESHOLD(0.3)。"""
     while True:
         x, y, yaw = nav.get_pose()
         if yaw is None:
@@ -204,7 +205,8 @@ def _spin_to(nav, target_yaw):
         if abs(err) < YAW_TOL:
             nav.send_cmd_vel()
             return
-        speed = max(0.03, min(SPIN_SPEED, abs(err) * 0.5))
+        # 最小 0.35 确保超过 topic_bridge 的 spin 进入阈值(0.3)
+        speed = max(0.35, min(SPIN_SPEED, abs(err) * 0.8))
         nav.send_cmd_vel(angular_z=speed if err > 0 else -speed)
         time.sleep(POLL_RATE)
 
