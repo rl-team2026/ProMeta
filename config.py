@@ -31,8 +31,6 @@ class Config:
 
     # === rabo 仿真话题 ===
     LASER_SCAN_TOPIC = ns + 'tp_lid_6cd712582955befae5d716dca82aca8b'
-    ODOM_TOPIC       = ns + 're99934_tp_odom_c0b8f659bb'
-    TF_TOPIC         = ns + 're99934_tp_odom_tf_92819cd460'
 
     # === 底盘 SDK 配置 ===
     CHASSIS_ROBOT_ID = 're999348215a38fdd48f6bce9ae0c5afc'
