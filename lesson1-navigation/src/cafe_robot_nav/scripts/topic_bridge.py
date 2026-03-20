@@ -95,57 +95,57 @@ class TopicBridge(Node):
         self.scan_pub.publish(msg)
 
     def _poll_chassis_data(self):
-        """定时从底盘 SDK 获取里程计和 TF 数据并发布。"""
-        stamp = self.now()
+        """定时从底盘 SDK 获取里程计数据，同时发布 /odom 和 odom→base_link TF。
 
-        # --- 里程计 ---
+        只调用一次 get_odom_data()，用同一份数据构建 odom 消息和 TF，
+        确保两者完全一致，避免 AMCL 运动模型因数据不一致而发散。
+        """
         odom_data = self.chassis.get_odom_data()
-        if odom_data is not None:
-            msg = Odometry()
-            msg.header.stamp = stamp
-            msg.header.frame_id = self.odom_frame
-            msg.child_frame_id = self.base_frame
+        if odom_data is None:
+            return
 
-            pos = odom_data['position']
-            ori = odom_data['orientation']
-            msg.pose.pose.position.x = pos['x']
-            msg.pose.pose.position.y = pos['y']
-            msg.pose.pose.position.z = pos['z']
-            msg.pose.pose.orientation.x = ori['x']
-            msg.pose.pose.orientation.y = ori['y']
-            msg.pose.pose.orientation.z = ori['z']
-            msg.pose.pose.orientation.w = ori['w']
+        stamp = self.now()
+        pos = odom_data['position']
+        ori = odom_data['orientation']
 
-            lv = odom_data['linear_velocity']
-            av = odom_data['angular_velocity']
-            msg.twist.twist.linear.x = lv['x']
-            msg.twist.twist.linear.y = lv['y']
-            msg.twist.twist.linear.z = lv['z']
-            msg.twist.twist.angular.x = av['x']
-            msg.twist.twist.angular.y = av['y']
-            msg.twist.twist.angular.z = av['z']
+        # --- /odom 消息 ---
+        msg = Odometry()
+        msg.header.stamp = stamp
+        msg.header.frame_id = self.odom_frame
+        msg.child_frame_id = self.base_frame
+        msg.pose.pose.position.x = pos['x']
+        msg.pose.pose.position.y = pos['y']
+        msg.pose.pose.position.z = pos['z']
+        msg.pose.pose.orientation.x = ori['x']
+        msg.pose.pose.orientation.y = ori['y']
+        msg.pose.pose.orientation.z = ori['z']
+        msg.pose.pose.orientation.w = ori['w']
 
-            self.odom_pub.publish(msg)
+        lv = odom_data['linear_velocity']
+        av = odom_data['angular_velocity']
+        msg.twist.twist.linear.x = lv['x']
+        msg.twist.twist.linear.y = lv['y']
+        msg.twist.twist.linear.z = lv['z']
+        msg.twist.twist.angular.x = av['x']
+        msg.twist.twist.angular.y = av['y']
+        msg.twist.twist.angular.z = av['z']
 
-        # --- TF (odom → base_link) ---
-        tf_data = self.chassis.get_tf_data()
-        if tf_data is not None:
-            t = TransformStamped()
-            t.header.stamp = stamp
-            t.header.frame_id = self.odom_frame
-            t.child_frame_id = self.base_frame
+        self.odom_pub.publish(msg)
 
-            trans = tf_data['translation']
-            rot = tf_data['rotation']
-            t.transform.translation.x = trans['x']
-            t.transform.translation.y = trans['y']
-            t.transform.translation.z = trans['z']
-            t.transform.rotation.x = rot['x']
-            t.transform.rotation.y = rot['y']
-            t.transform.rotation.z = rot['z']
-            t.transform.rotation.w = rot['w']
+        # --- TF (odom → base_link)，用同一份位置数据 ---
+        t = TransformStamped()
+        t.header.stamp = stamp
+        t.header.frame_id = self.odom_frame
+        t.child_frame_id = self.base_frame
+        t.transform.translation.x = pos['x']
+        t.transform.translation.y = pos['y']
+        t.transform.translation.z = pos['z']
+        t.transform.rotation.x = ori['x']
+        t.transform.rotation.y = ori['y']
+        t.transform.rotation.z = ori['z']
+        t.transform.rotation.w = ori['w']
 
-            self.tf_broadcaster.sendTransform(t)
+        self.tf_broadcaster.sendTransform(t)
 
     def cmd_vel_callback(self, msg: Twist):
         """将 Twist 分解为 drive/spin/stop 调用。

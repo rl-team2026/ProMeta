@@ -170,19 +170,19 @@ def main():
     # Step 5: AMCL 激活后，用实际 odom 位置设置初始位姿
     # 必须在 lifecycle 激活之后，否则 AMCL 会丢弃 /initialpose
     # ------------------------------------------------------------------
-    print('[5/5] Setting initial pose from chassis odom...')
+    print('[5/5] Setting initial pose from /odom topic...')
     try:
-        sys.path.insert(0, SCRIPTS_DIR)
-        from config import Config
-        from rabo_robocap import GalaxeaR1LiteChassis
-        chassis = GalaxeaR1LiteChassis(
-            robot_id=Config.CHASSIS_ROBOT_ID, mode=Config.CHASSIS_MODE)
-        odom = chassis.get_odom_data()
-        if odom:
-            x = odom['position']['x']
-            y = odom['position']['y']
-            oz = odom['orientation']['z']
-            ow = odom['orientation']['w']
+        # 从 topic_bridge 发布的 /odom 读取当前位置（避免创建第二个 SDK 实例）
+        result = subprocess.run(
+            ['ros2', 'topic', 'echo', '/odom', '--once'],
+            capture_output=True, text=True, timeout=10)
+        if result.returncode == 0:
+            import yaml
+            odom_msg = yaml.safe_load(result.stdout)
+            pos = odom_msg['pose']['pose']['position']
+            ori = odom_msg['pose']['pose']['orientation']
+            x, y = pos['x'], pos['y']
+            oz, ow = ori['z'], ori['w']
             yaw = math.atan2(2.0 * ow * oz, 1.0 - 2.0 * oz * oz)
             print(f'  Robot at ({x:.2f}, {y:.2f}), yaw={yaw:.2f}')
             # AMCL 已激活，发布初始位姿
