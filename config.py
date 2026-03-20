@@ -37,7 +37,7 @@ class Config:
     CHASSIS_MODE     = 'sim'              # 'sim' 或 'real'
 
     # Twist 分解阈值
-    ANGULAR_PRIORITY_THRESHOLD = 0.05     # rad/s，超过此值优先旋转
+    ANGULAR_PRIORITY_THRESHOLD = 0.08     # rad/s，超过此值且无线速时旋转
     LINEAR_MIN_THRESHOLD       = 0.01     # m/s，低于此值视为停止
 
     # === 双目相机话题 ===

@@ -157,7 +157,9 @@ class TopicBridge(Node):
         linear_x = msg.linear.x
         angular_z = msg.angular.z
 
-        if abs(angular_z) > Config.ANGULAR_PRIORITY_THRESHOLD:
+        # RPP 在 spin 模式: linear.x=0, angular.z≠0
+        # RPP 在 drive 模式: linear.x≠0, angular.z≈0
+        if abs(angular_z) > Config.ANGULAR_PRIORITY_THRESHOLD and abs(linear_x) < Config.LINEAR_MIN_THRESHOLD:
             cmd = ('spin', round(angular_z, 3))
         elif abs(linear_x) > Config.LINEAR_MIN_THRESHOLD:
             cmd = ('drive', round(linear_x, 3))
