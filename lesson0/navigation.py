@@ -151,7 +151,11 @@ def set_initial_pose():
             capture_output=True, text=True, timeout=10)
         if result.returncode != 0:
             return
-        odom_msg = yaml.safe_load(result.stdout)
+        # ros2 topic echo 可能输出多个 YAML 文档，只取第一个
+        docs = list(yaml.safe_load_all(result.stdout))
+        if not docs:
+            return
+        odom_msg = docs[0]
         pos = odom_msg['pose']['pose']['position']
         ori = odom_msg['pose']['pose']['orientation']
         x, y = pos['x'], pos['y']

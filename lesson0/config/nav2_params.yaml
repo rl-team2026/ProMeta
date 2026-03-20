@@ -126,7 +126,7 @@ local_costmap:
       robot_radius: 0.30            # 机器人约 0.46×0.48m，半径 ~0.3m
       plugins: ["obstacle_layer", "inflation_layer"]
       obstacle_layer:
-        plugin: nav2_costmap_2d::ObstacleCostmapPlugin
+        plugin: nav2_costmap_2d::ObstacleLayer
         enabled: true
         observation_sources: scan
         scan:
@@ -140,7 +140,7 @@ local_costmap:
           obstacle_max_range: 2.5
           obstacle_min_range: 0.0
       inflation_layer:
-        plugin: nav2_costmap_2d::InflationCostmapPlugin
+        plugin: nav2_costmap_2d::InflationLayer
         cost_scaling_factor: 3.0
         inflation_radius: 0.55
 
@@ -157,10 +157,10 @@ global_costmap:
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       static_layer:
-        plugin: nav2_costmap_2d::StaticCostmapPlugin
+        plugin: nav2_costmap_2d::StaticLayer
         map_subscribe_transient_local: true
       obstacle_layer:
-        plugin: nav2_costmap_2d::ObstacleCostmapPlugin
+        plugin: nav2_costmap_2d::ObstacleLayer
         enabled: true
         observation_sources: scan
         scan:
@@ -174,7 +174,7 @@ global_costmap:
           obstacle_max_range: 5.0
           obstacle_min_range: 0.0
       inflation_layer:
-        plugin: nav2_costmap_2d::InflationCostmapPlugin
+        plugin: nav2_costmap_2d::InflationLayer
         cost_scaling_factor: 3.0
         inflation_radius: 0.55
 
@@ -192,7 +192,6 @@ planner_server:
 map_server:
   ros__parameters:
     use_sim_time: false
-    yaml_filename: ""
 
 lifecycle_manager:
   ros__parameters:
