@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
 """
-run_goals.py - 离散导航：转向→直行→转向
+run_goals.py - 离散导航 + 全局路径规划避障
 ============================================================================
 
-不使用 Nav2 controller_server，直接通过底盘 SDK 执行离散动作：
-  1. 原地转向，对准目标点
-  2. 直行到目标点附近
-  3. 原地转到目标朝向
-
-适用于只能 drive(直行) 和 spin(原地自转) 的底盘。
+流程：
+  1. 调用 Nav2 planner_server 规划全局路径（避开障碍物）
+  2. 从路径中采样航点（每隔 WAYPOINT_SPACING 米取一个点）
+  3. 对每个航点执行离散动作：转向→直行
+  4. 最后一个航点到达后，调整到目标朝向
 
 使用:
   python3 run_goals.py
 
 前置条件:
-  run_navigation.py 已在另一个终端运行且就绪（提供 /odom 和底盘 SDK）。
-
-修改 GOALS 列表即可自定义目标序列，每个元素为 (x, y, yaw)。
+  run_navigation.py 已在另一个终端运行且就绪。
 ============================================================================
 """
 
@@ -24,6 +21,13 @@ import math
 import sys
 import os
 import time
+
+import rclpy
+from rclpy.node import Node
+from rclpy.action import ActionClient
+from nav2_msgs.action import ComputePathToPose
+from geometry_msgs.msg import PoseStamped
+from nav_msgs.msg import Odometry
 
 # 导入项目配置和底盘 SDK
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -46,6 +50,7 @@ SPIN_SPEED = 0.1              # 自转速度 (rad/s)
 XY_TOLERANCE = 0.05           # 到达目标的距离容差 (m)
 YAW_TOLERANCE = 0.035         # 航向容差 (rad, ~2°)
 ODOM_POLL_RATE = 0.05         # 里程计轮询间隔 (s)
+WAYPOINT_SPACING = 0.5        # 路径采样间距 (m)
 
 
 def normalize_angle(angle):
@@ -63,15 +68,50 @@ def get_yaw(orientation):
     return math.atan2(2.0 * ow * oz, 1.0 - 2.0 * oz * oz)
 
 
-class DiscreteNavigator:
-    """离散导航器：转向→直行→转向。"""
+def sample_waypoints(path_poses, spacing):
+    """从全局路径中按间距采样航点，始终包含终点。"""
+    if not path_poses:
+        return []
+
+    waypoints = []
+    accumulated = 0.0
+    prev = path_poses[0]
+
+    for pose in path_poses[1:]:
+        dx = pose.pose.position.x - prev.pose.position.x
+        dy = pose.pose.position.y - prev.pose.position.y
+        dist = math.sqrt(dx * dx + dy * dy)
+        accumulated += dist
+        if accumulated >= spacing:
+            waypoints.append((pose.pose.position.x, pose.pose.position.y))
+            accumulated = 0.0
+        prev = pose
+
+    # 始终包含终点
+    last = path_poses[-1]
+    end = (last.pose.position.x, last.pose.position.y)
+    if not waypoints or waypoints[-1] != end:
+        waypoints.append(end)
+
+    return waypoints
+
+
+class DiscreteNavigator(Node):
+    """离散导航器：全局路径规划 + 转向→直行执行。"""
 
     def __init__(self):
+        super().__init__('discrete_navigator')
+
+        # 底盘 SDK
         self.chassis = GalaxeaR1LiteChassis(
             robot_id=Config.CHASSIS_ROBOT_ID,
             mode=Config.CHASSIS_MODE,
         )
-        print(f'Chassis SDK initialized')
+        self.get_logger().info('Chassis SDK initialized')
+
+        # 路径规划 action client
+        self._plan_client = ActionClient(
+            self, ComputePathToPose, 'compute_path_to_pose')
 
     def get_pose(self):
         """获取当前位置和航向。"""
@@ -83,8 +123,50 @@ class DiscreteNavigator:
         yaw = get_yaw(odom['orientation'])
         return x, y, yaw
 
+    def compute_path(self, goal_x, goal_y):
+        """调用 Nav2 planner_server 规划全局路径。"""
+        if not self._plan_client.wait_for_server(timeout_sec=5.0):
+            self.get_logger().warn('Planner server not available, using direct path')
+            return None
+
+        x, y, yaw = self.get_pose()
+        if x is None:
+            return None
+
+        # 构建请求
+        goal_msg = ComputePathToPose.Goal()
+        goal_msg.start.header.frame_id = 'map'
+        goal_msg.start.pose.position.x = x
+        goal_msg.start.pose.position.y = y
+        goal_msg.start.pose.orientation.z = math.sin(yaw / 2.0)
+        goal_msg.start.pose.orientation.w = math.cos(yaw / 2.0)
+
+        goal_msg.goal.header.frame_id = 'map'
+        goal_msg.goal.pose.position.x = goal_x
+        goal_msg.goal.pose.position.y = goal_y
+        goal_msg.goal.pose.orientation.w = 1.0
+
+        goal_msg.use_start = True
+
+        # 发送并等待结果
+        future = self._plan_client.send_goal_async(goal_msg)
+        rclpy.spin_until_future_complete(self, future, timeout_sec=10.0)
+        goal_handle = future.result()
+        if not goal_handle or not goal_handle.accepted:
+            self.get_logger().warn('Path planning rejected')
+            return None
+
+        result_future = goal_handle.get_result_async()
+        rclpy.spin_until_future_complete(self, result_future, timeout_sec=10.0)
+        result = result_future.result()
+        if result is None:
+            self.get_logger().warn('Path planning failed')
+            return None
+
+        return result.result.path.poses
+
     def spin_to(self, target_yaw):
-        """原地转到目标航向。接近目标时减速提升精度。"""
+        """原地转到目标航向。接近目标时减速。"""
         while True:
             x, y, yaw = self.get_pose()
             if yaw is None:
@@ -96,14 +178,13 @@ class DiscreteNavigator:
                 self.chassis.stop()
                 return
 
-            # 比例减速：误差小时降速，最低 0.03 rad/s
             speed = max(0.03, min(SPIN_SPEED, abs(error) * 0.5))
             speed = speed if error > 0 else -speed
             self.chassis.spin(speed)
             time.sleep(ODOM_POLL_RATE)
 
     def drive_to(self, target_x, target_y):
-        """直行到目标点。接近时减速，中途航向偏差过大自动修正。"""
+        """直行到目标点。接近时减速，航向偏差过大自动修正。"""
         while True:
             x, y, yaw = self.get_pose()
             if x is None:
@@ -118,43 +199,58 @@ class DiscreteNavigator:
                 self.chassis.stop()
                 return
 
-            # 检查是否需要中途修正航向
             heading_to_goal = math.atan2(dy, dx)
             heading_error = abs(normalize_angle(heading_to_goal - yaw))
-            if heading_error > 0.15:  # ~8.6°，航向偏差较小就修正，提升精度
+            if heading_error > 0.15:
                 self.chassis.stop()
                 print(f'    heading correction (error={math.degrees(heading_error):.0f}°)')
                 self.spin_to(heading_to_goal)
 
-            # 比例减速：接近目标时降速，最低 0.02 m/s
             speed = max(0.02, min(DRIVE_SPEED, dist * 0.3))
             self.chassis.drive(speed)
             time.sleep(ODOM_POLL_RATE)
 
     def navigate_to(self, goal_x, goal_y, goal_yaw):
-        """完整导航到目标点：转向→直行→转向。"""
+        """完整导航：规划路径→沿路径点离散执行→调整朝向。"""
         x, y, yaw = self.get_pose()
         if x is None:
             print('  ERROR: cannot read odom')
             return False
 
         dist = math.sqrt((goal_x - x) ** 2 + (goal_y - y) ** 2)
-        heading = math.atan2(goal_y - y, goal_x - x)
-
         print(f'  Current: ({x:.2f}, {y:.2f}), yaw={math.degrees(yaw):.0f}°')
         print(f'  Target:  ({goal_x:.2f}, {goal_y:.2f}), yaw={math.degrees(goal_yaw):.0f}°')
-        print(f'  Distance: {dist:.2f}m, heading: {math.degrees(heading):.0f}°')
+        print(f'  Distance: {dist:.2f}m')
 
-        # Step 1: 转向 — 面朝目标点
-        print(f'  [1/3] Spinning to face goal...')
-        self.spin_to(heading)
+        # Step 1: 全局路径规划
+        print(f'  [1] Planning path...')
+        path_poses = self.compute_path(goal_x, goal_y)
 
-        # Step 2: 直行 — 走到目标点
-        print(f'  [2/3] Driving to goal...')
-        self.drive_to(goal_x, goal_y)
+        if path_poses and len(path_poses) > 1:
+            waypoints = sample_waypoints(path_poses, WAYPOINT_SPACING)
+            print(f'      Path: {len(path_poses)} poses -> {len(waypoints)} waypoints')
+        else:
+            # 规划失败，直接走直线
+            print(f'      No path, using direct line')
+            waypoints = [(goal_x, goal_y)]
 
-        # Step 3: 转向 — 调整到目标朝向
-        print(f'  [3/3] Spinning to goal yaw...')
+        # Step 2: 沿航点离散执行
+        for i, (wx, wy) in enumerate(waypoints):
+            cx, cy, cyaw = self.get_pose()
+            if cx is None:
+                continue
+            heading = math.atan2(wy - cy, wx - cx)
+            wdist = math.sqrt((wx - cx) ** 2 + (wy - cy) ** 2)
+            print(f'  [2] Waypoint {i+1}/{len(waypoints)}: '
+                  f'({wx:.2f}, {wy:.2f}), dist={wdist:.2f}m')
+
+            # 转向面朝航点
+            self.spin_to(heading)
+            # 直行到航点
+            self.drive_to(wx, wy)
+
+        # Step 3: 调整到目标朝向
+        print(f'  [3] Final yaw adjustment...')
         self.spin_to(goal_yaw)
 
         # 打印最终位置
@@ -173,6 +269,7 @@ class DiscreteNavigator:
 
 
 def main():
+    rclpy.init()
     nav = DiscreteNavigator()
 
     try:
@@ -190,6 +287,8 @@ def main():
         print('\nInterrupted.')
     finally:
         nav.stop()
+        nav.destroy_node()
+        rclpy.shutdown()
 
 
 if __name__ == '__main__':

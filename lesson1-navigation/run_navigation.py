@@ -32,7 +32,7 @@ MAP_FILE = os.path.join(SCRIPT_DIR, 'src', 'cafe_robot_nav', 'maps', 'map.yaml')
 
 # 需要清理的进程名
 PROCESS_NAMES = [
-    'map_server', 'amcl', 'lifecycle_manager', 'topic_bridge',
+    'map_server', 'amcl', 'planner_server', 'lifecycle_manager', 'topic_bridge',
 ]
 
 processes = []
@@ -100,21 +100,25 @@ def main():
     launch([sys.executable, 'topic_bridge.py'], cwd=SCRIPTS_DIR)
     time.sleep(3)
 
-    # Step 2: map_server + AMCL
-    print('[3/4] Starting map_server + AMCL...')
+    # Step 2: map_server + AMCL + planner_server
+    print('[3/4] Starting map_server + AMCL + planner_server...')
     launch(['ros2', 'run', 'nav2_map_server', 'map_server',
             '--ros-args', '-p', f'yaml_filename:={MAP_FILE}'])
     launch(['ros2', 'run', 'nav2_amcl', 'amcl',
             '--ros-args', '--params-file', NAV2_PARAMS])
+    launch(['ros2', 'run', 'nav2_planner', 'planner_server',
+            '--ros-args', '--params-file', NAV2_PARAMS])
 
     wait_for_node('/map_server')
     wait_for_node('/amcl')
+    wait_for_node('/planner_server')
     print('  /map_server ready')
     print('  /amcl ready')
+    print('  /planner_server ready')
 
     # Step 3: lifecycle 激活
     print('[4/4] Activating nodes...')
-    all_nodes = ['map_server', 'amcl']
+    all_nodes = ['map_server', 'amcl', 'planner_server']
     node_names_str = str(all_nodes)
     launch(['ros2', 'run', 'nav2_lifecycle_manager', 'lifecycle_manager',
             '--ros-args',
@@ -161,7 +165,7 @@ def main():
         print(f'  WARNING: Could not set initial pose: {e}')
 
     print('\n============================================')
-    print('定位就绪! 在另一个终端运行:')
+    print('定位 + 路径规划就绪! 在另一个终端运行:')
     print('  python3 run_goals.py')
     print('============================================')
     print('\nPress Ctrl+C to stop...')
