@@ -338,7 +338,6 @@ def main():
         print('请先运行 mapping.py 建图')
         return
 
-    rclpy.init()
     nav_client = None
 
     try:
@@ -354,7 +353,10 @@ def main():
         # Step 1: 启动 topic_bridge (odom定位 + /cmd_vel桥接 + map→odom TF)
         print('[2/4] 启动 Topic Bridge...')
         launch([sys.executable, 'topic_bridge.py'], cwd=BASE_DIR)
-        time.sleep(3)
+        time.sleep(5)
+
+        # topic_bridge 就绪后再初始化 ROS2（避免 DDS 冲突）
+        rclpy.init()
 
         # Step 2: 启动 Nav2 各节点 (无 AMCL，定位由 topic_bridge 的 odom 提供)
         print('[3/4] 启动 Nav2 节点...')
