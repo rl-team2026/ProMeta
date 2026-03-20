@@ -37,7 +37,7 @@ NAV2_PARAMS = os.path.join(BASE_DIR, 'config', 'nav2_params.yaml')
 # 需要清理的进程名
 PROCESS_NAMES = [
     'map_server', 'amcl', 'planner_server', 'controller_server',
-    'bt_navigator', 'lifecycle_manager', 'topic_bridge',
+    'behavior_server', 'bt_navigator', 'lifecycle_manager', 'topic_bridge',
 ]
 
 processes = []
@@ -258,6 +258,8 @@ def main():
                 '--ros-args', '--params-file', NAV2_PARAMS])
         launch(['ros2', 'run', 'nav2_controller', 'controller_server',
                 '--ros-args', '--params-file', NAV2_PARAMS])
+        launch(['ros2', 'run', 'nav2_behaviors', 'behavior_server',
+                '--ros-args', '--params-file', NAV2_PARAMS])
         launch(['ros2', 'run', 'nav2_bt_navigator', 'bt_navigator',
                 '--ros-args', '--params-file', NAV2_PARAMS])
 
@@ -265,12 +267,13 @@ def main():
         wait_for_node('/amcl')
         wait_for_node('/planner_server')
         wait_for_node('/controller_server')
+        wait_for_node('/behavior_server')
         wait_for_node('/bt_navigator')
 
         # Step 3: lifecycle 激活
         print('[4/5] 激活 lifecycle 节点...')
         all_nodes = ['map_server', 'amcl', 'planner_server',
-                     'controller_server', 'bt_navigator']
+                     'controller_server', 'behavior_server', 'bt_navigator']
         node_names_str = str(all_nodes)
         launch(['ros2', 'run', 'nav2_lifecycle_manager', 'lifecycle_manager',
                 '--ros-args',
