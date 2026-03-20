@@ -61,7 +61,10 @@ def cleanup_procs():
 def kill_existing():
     for name in PROCESS_NAMES:
         subprocess.run(['pkill', '-f', name], capture_output=True)
+    # 清理 DDS 缓存，避免残留状态影响新进程
+    subprocess.run(['ros2', 'daemon', 'stop'], capture_output=True)
     time.sleep(2)
+    subprocess.run(['ros2', 'daemon', 'start'], capture_output=True)
 
 
 def launch(cmd, **kwargs):
@@ -352,10 +355,15 @@ def main():
 
         # Step 1: 启动 topic_bridge (odom定位 + /cmd_vel桥接 + map→odom TF)
         print('[2/4] 启动 Topic Bridge...')
-        launch([sys.executable, 'topic_bridge.py'], cwd=BASE_DIR)
+        tb_proc = launch([sys.executable, 'topic_bridge.py'], cwd=BASE_DIR)
         time.sleep(5)
 
-        # topic_bridge 就绪后再初始化 ROS2（避免 DDS 冲突）
+        # 检查 topic_bridge 是否存活
+        if tb_proc.poll() is not None:
+            print('[ERROR] topic_bridge 启动失败，请检查仿真环境是否正常运行')
+            return
+
+        # topic_bridge 就绪后再初始化 ROS2
         rclpy.init()
 
         # Step 2: 启动 Nav2 各节点 (无 AMCL，定位由 topic_bridge 的 odom 提供)
