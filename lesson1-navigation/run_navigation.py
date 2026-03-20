@@ -20,6 +20,8 @@ run_navigation.py - 自主导航脚本
 ============================================================================
 """
 
+import json
+import math
 import os
 import signal
 import subprocess
@@ -148,6 +150,42 @@ def main():
     for name in all_nodes:
         wait_for_node(f'/{name}')
         print(f'  /{name} ready')
+
+    # ------------------------------------------------------------------
+    # Step 3.5: 用当前 odom 位置设置 AMCL 初始位姿
+    # ------------------------------------------------------------------
+    print('[3.5/4] Setting initial pose from chassis odom...')
+    try:
+        sys.path.insert(0, SCRIPTS_DIR)
+        from config import Config
+        from rabo_robocap import GalaxeaR1LiteChassis
+        chassis = GalaxeaR1LiteChassis(
+            robot_id=Config.CHASSIS_ROBOT_ID, mode=Config.CHASSIS_MODE)
+        odom = chassis.get_odom_data()
+        if odom:
+            x = odom['position']['x']
+            y = odom['position']['y']
+            oz = odom['orientation']['z']
+            ow = odom['orientation']['w']
+            yaw = math.atan2(2.0 * ow * oz, 1.0 - 2.0 * oz * oz)
+            print(f'  Robot at ({x:.2f}, {y:.2f}), yaw={yaw:.2f}')
+            # 通过 ros2 topic pub 一次性发布初始位姿
+            pose_msg = json.dumps({
+                "header": {"frame_id": "map"},
+                "pose": {"pose": {
+                    "position": {"x": x, "y": y, "z": 0.0},
+                    "orientation": {"x": 0.0, "y": 0.0, "z": oz, "w": ow}
+                }, "covariance": [0.0]*36}
+            })
+            subprocess.run([
+                'ros2', 'topic', 'pub', '--once',
+                '/initialpose',
+                'geometry_msgs/msg/PoseWithCovarianceStamped',
+                pose_msg,
+            ], capture_output=True, timeout=10)
+            print('  Initial pose published.')
+    except Exception as e:
+        print(f'  WARNING: Could not set initial pose: {e}')
 
     # ------------------------------------------------------------------
     # Step 4: 用 lifecycle_manager 统一激活所有节点

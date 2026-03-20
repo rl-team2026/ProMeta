@@ -57,7 +57,7 @@ class TopicBridge(Node):
         # === 里程计 + TF (通过 SDK 定时获取) ===
         self.odom_pub = self.create_publisher(Odometry, '/odom', 10)
         self.tf_broadcaster = tf2_ros.TransformBroadcaster(self)
-        self.create_timer(0.05, self._poll_chassis_data)  # 20Hz
+        self.create_timer(0.02, self._poll_chassis_data)  # 50Hz
 
         # === 速度命令 → 底盘 SDK ===
         self.cmd_vel_sub = self.create_subscription(
