@@ -1,189 +1,142 @@
 #!/usr/bin/env python3
 """
 SLAM 建图脚本
-功能：键盘遥控机器人 + slam_toolbox 在线建图 + 保存地图
+功能：topic_bridge + slam_toolbox + 键盘遥控建图
 用法：python3 mapping.py
 
-按键：W/S 前进/后退, A/D 左转/右转, Space 停止, M 保存地图, Q 退出
-注意：雷达仅覆盖前方 180°，建图时需多旋转覆盖盲区
+启动的节点：
+  1. topic_bridge.py         → /scan, /odom, TF(odom→base_link)
+  2. async_slam_toolbox_node → /map, TF(map→odom)
+  3. teleop_twist_keyboard   → 键盘控制 (/cmd_vel → CmdVelBridge → 底盘SDK)
+
+操作：用键盘遥控机器人遍历环境，按 Ctrl+C 退出自动保存地图
 """
 
 import os
 import sys
 import time
-import math
-import select
-import termios
-import tty
 import subprocess
-
-import rclpy
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from config import Config
-from rabo_robocap import GalaxeaR1LiteChassis
 
 # ─── 参数 ───
-ROBOT_ID = Config.CHASSIS_ROBOT_ID
-SCENE_ID = os.environ.get('RDTP_USER_SCENE', None)
-LINEAR_SPEED = 0.15
-ANGULAR_SPEED = 0.3
-MAP_SAVE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'maps')
-MAP_NAME = 'cafe_map'
-SLAM_PARAMS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                           'config', 'slam_params.yaml')
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+SLAM_PARAMS = os.path.join(BASE_DIR, 'config', 'slam_params.yaml')
+MAP_SAVE_DIR = os.path.join(BASE_DIR, 'maps')
+MAP_PATH = os.path.join(MAP_SAVE_DIR, 'cafe_map')
 
-# Gazebo 雷达 topic（从 config.py）
-GZ_LIDAR_TOPIC = Config.LASER_SCAN_TOPIC
-ROS_SCAN_TOPIC = '/scan'
+# 需要清理的进程名
+MAPPING_PROCESS_NAMES = [
+    'async_slam_toolbox_node', 'slam_toolbox', 'topic_bridge',
+]
 
-HELP_TEXT = """
-╔══════════════════════════════════════════╗
-║        SLAM 建图 - 键盘遥控              ║
-╠══════════════════════════════════════════╣
-║  W / S  :  前进 / 后退                   ║
-║  A / D  :  左转 / 右转                   ║
-║  Space  :  停止                          ║
-║  M      :  保存地图                      ║
-║  Q      :  退出                          ║
-║                                          ║
-║  雷达仅覆盖前方180°，建图时多旋转！        ║
-╚══════════════════════════════════════════╝
-"""
+bg_processes = []
 
 
-class KeyboardReader:
-    def __init__(self):
-        self.fd = sys.stdin.fileno()
-        self.old_settings = termios.tcgetattr(self.fd)
+def kill_existing():
+    print('清除残留进程...')
+    for name in MAPPING_PROCESS_NAMES:
+        subprocess.run(['pkill', '-f', name], capture_output=True)
+    time.sleep(2)
 
-    def read_key(self, timeout=0.1):
+
+def cleanup():
+    for p in reversed(bg_processes):
         try:
-            tty.setraw(self.fd)
-            rlist, _, _ = select.select([sys.stdin], [], [], timeout)
-            if rlist:
-                return sys.stdin.read(1)
-            return None
-        finally:
-            termios.tcsetattr(self.fd, termios.TCSADRAIN, self.old_settings)
-
-    def restore(self):
-        termios.tcsetattr(self.fd, termios.TCSADRAIN, self.old_settings)
-
-
-def launch_gz_lidar_bridge():
-    """桥接 Gazebo 雷达数据到 ROS2 /scan"""
-    cmd = [
-        'ros2', 'run', 'ros_gz_bridge', 'parameter_bridge',
-        f'{GZ_LIDAR_TOPIC}@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
-        '--ros-args', '-r', f'{GZ_LIDAR_TOPIC}:={ROS_SCAN_TOPIC}',
-    ]
-    print(f'[INFO] 桥接雷达: {GZ_LIDAR_TOPIC} -> {ROS_SCAN_TOPIC}')
-    return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-def launch_slam_toolbox():
-    """启动 slam_toolbox 在线异步建图"""
-    cmd = [
-        'ros2', 'launch', 'slam_toolbox', 'online_async_launch.py',
-        f'slam_params_file:={SLAM_PARAMS}',
-        'use_sim_time:=true',
-    ]
-    print('[INFO] 启动 slam_toolbox ...')
-    return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            p.terminate()
+        except Exception:
+            pass
+    for p in bg_processes:
+        try:
+            p.wait(timeout=5)
+        except Exception:
+            p.kill()
 
 
 def save_map():
     os.makedirs(MAP_SAVE_DIR, exist_ok=True)
-    map_path = os.path.join(MAP_SAVE_DIR, MAP_NAME)
-    cmd = [
-        'ros2', 'run', 'nav2_map_server', 'map_saver_cli',
-        '-f', map_path, '--ros-args', '-p', 'save_map_timeout:=5000',
-    ]
-    print(f'\n[INFO] 保存地图到 {map_path} ...')
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+    print(f'\n正在保存地图: {MAP_PATH}')
+    result = subprocess.run(
+        ['ros2', 'run', 'nav2_map_server', 'map_saver_cli', '-f', MAP_PATH],
+        capture_output=True, text=True)
     if result.returncode == 0:
-        print(f'[OK] 地图已保存: {map_path}.pgm / {map_path}.yaml')
+        print(f'地图已保存:')
+        print(f'  {MAP_PATH}.yaml')
+        print(f'  {MAP_PATH}.pgm')
     else:
-        print(f'[ERROR] 保存失败: {result.stderr}')
+        print(f'地图保存失败: {result.stderr}')
 
 
-def print_odom(chassis):
-    odom = chassis.get_odom_data()
-    if odom:
-        pos = odom['position']
-        ori = odom['orientation']
-        siny = 2.0 * (ori['w'] * ori['z'] + ori['x'] * ori['y'])
-        cosy = 1.0 - 2.0 * (ori['y'] ** 2 + ori['z'] ** 2)
-        yaw = math.atan2(siny, cosy)
-        print(f'\r  位置: x={pos["x"]:+.2f} y={pos["y"]:+.2f} yaw={math.degrees(yaw):+.1f}°  ',
-              end='', flush=True)
+def lifecycle_set(node, transition, retries=10, interval=2):
+    """调用 ROS2 lifecycle 状态转换，自动重试直到成功。"""
+    for i in range(retries):
+        result = subprocess.run(
+            ['ros2', 'lifecycle', 'set', node, transition],
+            capture_output=True, text=True)
+        if result.returncode == 0:
+            print(f'  {node} -> {transition} OK')
+            return True
+        get_result = subprocess.run(
+            ['ros2', 'lifecycle', 'get', node],
+            capture_output=True, text=True)
+        if transition == 'configure' and 'inactive' in get_result.stdout:
+            print(f'  {node} -> {transition} OK')
+            return True
+        if transition == 'activate' and 'active [3]' in get_result.stdout:
+            print(f'  {node} -> {transition} OK')
+            return True
+        time.sleep(interval)
+    print(f'  WARNING: {node} -> {transition} failed after {retries} retries')
+    return False
 
 
 def main():
-    rclpy.init()
-    chassis = None
-    procs = []
-    kb = KeyboardReader()
+    if not os.path.exists(SLAM_PARAMS):
+        print(f'ERROR: SLAM config not found: {SLAM_PARAMS}')
+        sys.exit(1)
 
+    print('============================================')
+    print('SLAM 建图')
+    print(f'地图将保存到: {MAP_PATH}.yaml')
+    print('============================================')
+
+    # Step 0: 清除残留
+    kill_existing()
+
+    # Step 1: 启动 topic_bridge
+    print('\n[1/3] Starting Topic Bridge...')
+    bg_processes.append(
+        subprocess.Popen([sys.executable, 'topic_bridge.py'], cwd=BASE_DIR))
+    time.sleep(3)
+
+    # Step 2: 启动 SLAM Toolbox
+    print('[2/3] Starting SLAM Toolbox...')
+    bg_processes.append(
+        subprocess.Popen([
+            'ros2', 'run', 'slam_toolbox', 'async_slam_toolbox_node',
+            '--ros-args', '--params-file', SLAM_PARAMS,
+        ]))
+    time.sleep(5)
+
+    print('  Activating SLAM Toolbox lifecycle...')
+    lifecycle_set('/slam_toolbox', 'configure')
+    lifecycle_set('/slam_toolbox', 'activate')
+
+    # Step 3: 启动 teleop 键盘遥控 (前台阻塞)
+    print('[3/3] Starting teleop...\n')
+    print('使用键盘遥控机器人遍历环境，按 Ctrl+C 退出并自动保存地图\n')
     try:
-        print('[INFO] 连接机器人 ...')
-        chassis = GalaxeaR1LiteChassis(robot_id=ROBOT_ID, mode='sim',
-                                        scene_id=SCENE_ID)
-        print('[OK] 机器人已连接')
-        print(f'  odom topic: {chassis.odom_topic}')
-        print(f'  tf topic:   {chassis.tf_topic}')
-
-        # 只桥接雷达（odom/tf 由 SDK 处理）
-        procs.append(launch_gz_lidar_bridge())
-        time.sleep(2)
-
-        procs.append(launch_slam_toolbox())
-        time.sleep(3)
-
-        print(HELP_TEXT)
-        last_odom_time = 0
-
-        while True:
-            key = kb.read_key(timeout=0.1)
-            if key:
-                key = key.lower()
-                if key == 'q':
-                    print('\n[INFO] 退出 ...')
-                    break
-                elif key == 'w':
-                    chassis.drive(LINEAR_SPEED)
-                elif key == 's':
-                    chassis.drive(-LINEAR_SPEED)
-                elif key == 'a':
-                    chassis.spin(-ANGULAR_SPEED)
-                elif key == 'd':
-                    chassis.spin(ANGULAR_SPEED)
-                elif key == ' ':
-                    chassis.stop()
-                elif key == 'm':
-                    chassis.stop()
-                    time.sleep(0.5)
-                    save_map()
-
-            now = time.time()
-            if now - last_odom_time > 0.5:
-                print_odom(chassis)
-                last_odom_time = now
-
+        subprocess.run([
+            'ros2', 'run', 'teleop_twist_keyboard', 'teleop_twist_keyboard',
+        ])
     except KeyboardInterrupt:
-        print('\n[INFO] Ctrl+C 退出')
-    finally:
-        kb.restore()
-        if chassis:
-            chassis.stop()
-            time.sleep(0.5)
-            chassis.shutdown()
-        for p in procs:
-            p.terminate()
-            p.wait(timeout=5)
-        rclpy.shutdown()
-        print('[OK] 已清理退出')
+        pass
+
+    # 退出: 自动保存地图
+    save_map()
+    cleanup()
+    print('Done.')
 
 
 if __name__ == '__main__':

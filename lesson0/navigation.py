@@ -1,91 +1,82 @@
 #!/usr/bin/env python3
 """
 Nav2 导航脚本
-功能：加载地图 + cmd_vel桥接(仅雷达) + 目标点导航
+功能：topic_bridge + map_server + AMCL + Nav2 全栈 + 目标点导航
 用法：python3 navigation.py [--goal NAME] [--all] [--list]
 
 架构：
-  ros_gz_bridge: Gazebo lidar → /scan
-  nav2: /scan + /odom + /tf → 规划 → /cmd_vel
-  CmdVelBridge: /cmd_vel → SDK drive()/spin()
-  odom/tf: SDK 内部处理
+  topic_bridge.py: rabo SDK → /scan, /odom, /tf + /cmd_vel → SDK drive()/spin()
+  Nav2: map_server + AMCL + planner + controller + bt_navigator
 """
 
+import json
 import os
 import sys
 import time
 import math
 import yaml
 import subprocess
-import threading
 import argparse
 
 import rclpy
 from rclpy.node import Node
 from rclpy.action import ActionClient
-from geometry_msgs.msg import Twist, PoseStamped
+from geometry_msgs.msg import PoseStamped
 from nav2_msgs.action import NavigateToPose
 from action_msgs.msg import GoalStatus
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from config import Config
-from rabo_robocap import GalaxeaR1LiteChassis
 
 # ─── 参数 ───
-ROBOT_ID = Config.CHASSIS_ROBOT_ID
-SCENE_ID = os.environ.get('RDTP_USER_SCENE', None)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MAP_YAML = os.path.join(BASE_DIR, 'maps', 'cafe_map.yaml')
 GOALS_FILE = os.path.join(BASE_DIR, 'config', 'goals.yaml')
 NAV2_PARAMS = os.path.join(BASE_DIR, 'config', 'nav2_params.yaml')
 
-GZ_LIDAR_TOPIC = Config.LASER_SCAN_TOPIC
-ROS_SCAN_TOPIC = '/scan'
+# 需要清理的进程名
+PROCESS_NAMES = [
+    'map_server', 'amcl', 'planner_server', 'controller_server',
+    'bt_navigator', 'lifecycle_manager', 'topic_bridge',
+]
 
-# cmd_vel 桥接阈值（来自 Config）
-ANGULAR_THRESHOLD = Config.ANGULAR_PRIORITY_THRESHOLD
-LINEAR_THRESHOLD = Config.LINEAR_MIN_THRESHOLD
+processes = []
 
 
-class CmdVelBridge(Node):
-    """
-    订阅 /cmd_vel → SDK drive()/spin()
-    底盘不能同时直行和旋转，优先旋转
-    """
+def cleanup_procs():
+    for p in reversed(processes):
+        try:
+            p.terminate()
+        except Exception:
+            pass
+    for p in processes:
+        try:
+            p.wait(timeout=5)
+        except Exception:
+            p.kill()
 
-    def __init__(self, chassis):
-        super().__init__('cmd_vel_bridge')
-        self.chassis = chassis
-        self.current_mode = 'stop'
 
-        self.sub = self.create_subscription(
-            Twist, '/cmd_vel', self.cmd_vel_callback, 10)
-        self.get_logger().info('CmdVel 桥接已启动')
+def kill_existing():
+    for name in PROCESS_NAMES:
+        subprocess.run(['pkill', '-f', name], capture_output=True)
+    time.sleep(2)
 
-        self.last_cmd_time = time.time()
-        self.timer = self.create_timer(0.5, self.watchdog)
 
-    def cmd_vel_callback(self, msg: Twist):
-        self.last_cmd_time = time.time()
-        angular_z = msg.angular.z
-        linear_x = msg.linear.x
+def launch(cmd, **kwargs):
+    p = subprocess.Popen(cmd, **kwargs)
+    processes.append(p)
+    return p
 
-        if abs(angular_z) > ANGULAR_THRESHOLD:
-            self.chassis.spin(angular_z)
-            self.current_mode = 'spin'
-        elif abs(linear_x) > LINEAR_THRESHOLD:
-            self.chassis.drive(linear_x)
-            self.current_mode = 'drive'
-        else:
-            if self.current_mode != 'stop':
-                self.chassis.stop()
-                self.current_mode = 'stop'
 
-    def watchdog(self):
-        if time.time() - self.last_cmd_time > 2.0 and self.current_mode != 'stop':
-            self.get_logger().warn('cmd_vel 超时，自动停止')
-            self.chassis.stop()
-            self.current_mode = 'stop'
+def wait_for_node(node_name, timeout=30):
+    for _ in range(timeout):
+        r = subprocess.run(['ros2', 'node', 'list'],
+                           capture_output=True, text=True)
+        if node_name in r.stdout:
+            return True
+        time.sleep(1)
+    print(f'  WARNING: node {node_name} not found after {timeout}s')
+    return False
 
 
 class NavigationClient(Node):
@@ -152,30 +143,39 @@ def load_goals():
         return data.get('goals', []) if data else []
 
 
-def launch_gz_lidar_bridge():
-    """只桥接雷达，odom/tf 由 SDK 处理"""
-    cmd = [
-        'ros2', 'run', 'ros_gz_bridge', 'parameter_bridge',
-        f'{GZ_LIDAR_TOPIC}@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
-        '--ros-args', '-r', f'{GZ_LIDAR_TOPIC}:={ROS_SCAN_TOPIC}',
-    ]
-    print(f'[INFO] 桥接雷达: {GZ_LIDAR_TOPIC} -> {ROS_SCAN_TOPIC}')
-    return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-def launch_nav2():
-    if not os.path.exists(MAP_YAML):
-        print(f'[ERROR] 地图文件不存在: {MAP_YAML}')
-        print('请先运行 mapping.py 建图')
-        return None
-    cmd = [
-        'ros2', 'launch', 'nav2_bringup', 'bringup_launch.py',
-        f'map:={MAP_YAML}',
-        f'params_file:={NAV2_PARAMS}',
-        'use_sim_time:=true',
-    ]
-    print('[INFO] 启动 Nav2 (bringup: 定位 + 导航) ...')
-    return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+def set_initial_pose():
+    """从 /odom 读取当前位姿，发布到 /initialpose 供 AMCL 使用。"""
+    try:
+        result = subprocess.run(
+            ['ros2', 'topic', 'echo', '/odom', '--once'],
+            capture_output=True, text=True, timeout=10)
+        if result.returncode != 0:
+            return
+        odom_msg = yaml.safe_load(result.stdout)
+        pos = odom_msg['pose']['pose']['position']
+        ori = odom_msg['pose']['pose']['orientation']
+        x, y = pos['x'], pos['y']
+        oz, ow = ori['z'], ori['w']
+        yaw = math.atan2(2.0 * ow * oz, 1.0 - 2.0 * oz * oz)
+        print(f'  机器人位置: ({x:.2f}, {y:.2f}), yaw={math.degrees(yaw):.0f}°')
+        pose_msg = json.dumps({
+            "header": {"frame_id": "map"},
+            "pose": {"pose": {
+                "position": {"x": x, "y": y, "z": 0.0},
+                "orientation": {"x": 0.0, "y": 0.0, "z": oz, "w": ow}
+            }, "covariance": [0.0] * 36}
+        })
+        for _ in range(3):
+            subprocess.run([
+                'ros2', 'topic', 'pub', '--once',
+                '/initialpose',
+                'geometry_msgs/msg/PoseWithCovarianceStamped',
+                pose_msg,
+            ], capture_output=True, timeout=10)
+            time.sleep(2)
+        print('  初始位姿已设置')
+    except Exception as e:
+        print(f'  WARNING: 无法设置初始位姿: {e}')
 
 
 def main():
@@ -217,45 +217,78 @@ def main():
             print('[ERROR] 无效选择')
             return
 
+    if not os.path.exists(MAP_YAML):
+        print(f'[ERROR] 地图文件不存在: {MAP_YAML}')
+        print('请先运行 mapping.py 建图')
+        return
+
     rclpy.init()
-    chassis = None
-    procs = []
-    bridge_node = None
     nav_client = None
 
     try:
-        print('[INFO] 连接机器人 ...')
-        chassis = GalaxeaR1LiteChassis(robot_id=ROBOT_ID, mode='sim',
-                                        scene_id=SCENE_ID)
-        print('[OK] 机器人已连接')
+        print('============================================')
+        print('Nav2 导航')
+        print(f'地图: {MAP_YAML}')
+        print('============================================')
 
-        # cmd_vel 桥接
-        bridge_node = CmdVelBridge(chassis)
-        bridge_thread = threading.Thread(
-            target=lambda: rclpy.spin(bridge_node), daemon=True)
-        bridge_thread.start()
+        # Step 0: 清理残留进程
+        print('\n[1/5] 清理残留进程...')
+        kill_existing()
 
-        # 只桥接雷达
-        procs.append(launch_gz_lidar_bridge())
-        time.sleep(2)
+        # Step 1: 启动 topic_bridge (含 /cmd_vel 桥接)
+        print('[2/5] 启动 Topic Bridge...')
+        launch([sys.executable, 'topic_bridge.py'], cwd=BASE_DIR)
+        time.sleep(3)
 
-        # 启动 nav2
-        nav2_proc = launch_nav2()
-        if not nav2_proc:
-            return
-        procs.append(nav2_proc)
-        print('[INFO] 等待 Nav2 初始化 (~10s) ...')
-        time.sleep(10)
+        # Step 2: 启动 Nav2 各节点
+        print('[3/5] 启动 Nav2 节点...')
+        launch(['ros2', 'run', 'nav2_map_server', 'map_server',
+                '--ros-args', '-p', f'yaml_filename:={MAP_YAML}',
+                '--params-file', NAV2_PARAMS])
+        launch(['ros2', 'run', 'nav2_amcl', 'amcl',
+                '--ros-args', '--params-file', NAV2_PARAMS])
+        launch(['ros2', 'run', 'nav2_planner', 'planner_server',
+                '--ros-args', '--params-file', NAV2_PARAMS])
+        launch(['ros2', 'run', 'nav2_controller', 'controller_server',
+                '--ros-args', '--params-file', NAV2_PARAMS])
+        launch(['ros2', 'run', 'nav2_bt_navigator', 'bt_navigator',
+                '--ros-args', '--params-file', NAV2_PARAMS])
 
+        wait_for_node('/map_server')
+        wait_for_node('/amcl')
+        wait_for_node('/planner_server')
+        wait_for_node('/controller_server')
+        wait_for_node('/bt_navigator')
+
+        # Step 3: lifecycle 激活
+        print('[4/5] 激活 lifecycle 节点...')
+        all_nodes = ['map_server', 'amcl', 'planner_server',
+                     'controller_server', 'bt_navigator']
+        node_names_str = str(all_nodes)
+        launch(['ros2', 'run', 'nav2_lifecycle_manager', 'lifecycle_manager',
+                '--ros-args',
+                '-p', 'autostart:=true',
+                '-p', f'node_names:={node_names_str}',
+                '-p', 'bond_timeout:=0.0'])
+
+        wait_for_node('/lifecycle_manager')
+        time.sleep(5)
+
+        # Step 4: 设置 AMCL 初始位姿
+        print('[5/5] 设置初始位姿...')
+        set_initial_pose()
+
+        # 等待 NavigateToPose action server
         nav_client = NavigationClient()
+        print('[INFO] 等待 NavigateToPose action server...')
         if not nav_client.wait_for_server(timeout=30.0):
             print('[ERROR] Nav2 动作服务器连接超时')
             return
-        print('[OK] Nav2 已就绪')
+        print('[OK] Nav2 已就绪!\n')
 
         # 执行导航
         for i, goal in enumerate(nav_goals):
-            print(f'\n{"="*50}')
+            print(f'{"="*50}')
             print(f'  目标 [{i+1}/{len(nav_goals)}]: {goal["name"]}')
             print(f'  位置: x={goal["x"]:+.3f}  y={goal["y"]:+.3f}  '
                   f'yaw={math.degrees(goal["yaw"]):+.1f}°')
@@ -274,17 +307,9 @@ def main():
     except KeyboardInterrupt:
         print('\n[INFO] Ctrl+C 中断')
     finally:
-        if chassis:
-            chassis.stop()
-            time.sleep(0.3)
-            chassis.shutdown()
-        if bridge_node:
-            bridge_node.destroy_node()
         if nav_client:
             nav_client.destroy_node()
-        for p in procs:
-            p.terminate()
-            p.wait(timeout=5)
+        cleanup_procs()
         rclpy.shutdown()
         print('[OK] 已清理退出')
 
