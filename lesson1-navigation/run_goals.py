@@ -1,27 +1,34 @@
 #!/usr/bin/env python3
 """
-run_goals.py - 依次发送多个导航目标
+run_goals.py - 离散导航：转向→直行→转向
 ============================================================================
+
+不使用 Nav2 controller_server，直接通过底盘 SDK 执行离散动作：
+  1. 原地转向，对准目标点
+  2. 直行到目标点附近
+  3. 原地转到目标朝向
+
+适用于只能 drive(直行) 和 spin(原地自转) 的底盘。
 
 使用:
   python3 run_goals.py
 
 前置条件:
-  run_navigation.py 已在另一个终端运行且就绪。
+  run_navigation.py 已在另一个终端运行且就绪（提供 /odom 和底盘 SDK）。
 
-修改 GOALS 列表即可自定义目标序列，每个元素为 (x, y, yaw) :
-  x, y  — 地图坐标 (米)
-  yaw   — 到达后朝向 (弧度), 0 = 朝 x 正方向
+修改 GOALS 列表即可自定义目标序列，每个元素为 (x, y, yaw)。
 ============================================================================
 """
 
 import math
+import sys
+import os
 import time
 
-import rclpy
-from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
-from nav_msgs.msg import Odometry
-from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
+# 导入项目配置和底盘 SDK
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from config import Config
+from rabo_robocap import GalaxeaR1LiteChassis
 
 # ============================================================================
 # 目标位置列表: (x, y, yaw)
@@ -29,114 +36,157 @@ from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 GOALS = [
     (2.5, -4.0, 0.0),
     (3.2, -4.0, 0.0),
-
 ]
 
-
-def create_pose(navigator, x, y, yaw):
-    """构造 PoseStamped 消息。"""
-    pose = PoseStamped()
-    pose.header.frame_id = 'map'
-    pose.header.stamp = navigator.get_clock().now().to_msg()
-    pose.pose.position.x = float(x)
-    pose.pose.position.y = float(y)
-    pose.pose.orientation.z = math.sin(yaw / 2.0)
-    pose.pose.orientation.w = math.cos(yaw / 2.0)
-    return pose
+# ============================================================================
+# 导航参数
+# ============================================================================
+DRIVE_SPEED = 0.15            # 直行速度 (m/s)
+SPIN_SPEED = 0.3              # 自转速度 (rad/s)
+XY_TOLERANCE = 0.15           # 到达目标的距离容差 (m)
+YAW_TOLERANCE = 0.10          # 航向容差 (rad, ~5.7°)
+ODOM_POLL_RATE = 0.05         # 里程计轮询间隔 (s)
 
 
-def get_current_odom(navigator, timeout=10.0):
-    """从 /odom 话题获取机器人当前位置。"""
-    odom_msg = None
-
-    def odom_cb(msg):
-        nonlocal odom_msg
-        odom_msg = msg
-
-    sub = navigator.create_subscription(Odometry, '/odom', odom_cb, 10)
-    start = time.time()
-    while odom_msg is None and (time.time() - start) < timeout:
-        rclpy.spin_once(navigator, timeout_sec=0.5)
-    navigator.destroy_subscription(sub)
-    return odom_msg
+def normalize_angle(angle):
+    """将角度归一化到 [-pi, pi]。"""
+    while angle > math.pi:
+        angle -= 2.0 * math.pi
+    while angle < -math.pi:
+        angle += 2.0 * math.pi
+    return angle
 
 
-def set_initial_pose_from_odom(navigator):
-    """用当前 odom 位置设置 AMCL 初始位姿。"""
-    print('Reading current odom position...')
-    odom = get_current_odom(navigator)
-    if odom is None:
-        print('WARNING: Could not read /odom, skipping initial pose.')
-        return
+def get_yaw(orientation):
+    """从四元数提取 yaw 角。"""
+    oz, ow = orientation['z'], orientation['w']
+    return math.atan2(2.0 * ow * oz, 1.0 - 2.0 * oz * oz)
 
-    x = odom.pose.pose.position.x
-    y = odom.pose.pose.position.y
-    oz = odom.pose.pose.orientation.z
-    ow = odom.pose.pose.orientation.w
-    print(f'  Odom position: ({x:.2f}, {y:.2f})')
 
-    init_pose = PoseStamped()
-    init_pose.header.frame_id = 'map'
-    init_pose.header.stamp = navigator.get_clock().now().to_msg()
-    init_pose.pose.position.x = x
-    init_pose.pose.position.y = y
-    init_pose.pose.orientation.z = oz
-    init_pose.pose.orientation.w = ow
-    navigator.setInitialPose(init_pose)
-    # 等待 AMCL 收敛
-    time.sleep(3)
+class DiscreteNavigator:
+    """离散导航器：转向→直行→转向。"""
+
+    def __init__(self):
+        self.chassis = GalaxeaR1LiteChassis(
+            robot_id=Config.CHASSIS_ROBOT_ID,
+            mode=Config.CHASSIS_MODE,
+        )
+        print(f'Chassis SDK initialized')
+
+    def get_pose(self):
+        """获取当前位置和航向。"""
+        odom = self.chassis.get_odom_data()
+        if odom is None:
+            return None, None, None
+        x = odom['position']['x']
+        y = odom['position']['y']
+        yaw = get_yaw(odom['orientation'])
+        return x, y, yaw
+
+    def spin_to(self, target_yaw):
+        """原地转到目标航向。"""
+        while True:
+            x, y, yaw = self.get_pose()
+            if yaw is None:
+                time.sleep(ODOM_POLL_RATE)
+                continue
+
+            error = normalize_angle(target_yaw - yaw)
+            if abs(error) < YAW_TOLERANCE:
+                self.chassis.stop()
+                return
+
+            # 根据误差方向选择旋转方向，速度固定
+            speed = SPIN_SPEED if error > 0 else -SPIN_SPEED
+            self.chassis.spin(speed)
+            time.sleep(ODOM_POLL_RATE)
+
+    def drive_to(self, target_x, target_y):
+        """直行到目标点（假设已对准方向）。"""
+        while True:
+            x, y, yaw = self.get_pose()
+            if x is None:
+                time.sleep(ODOM_POLL_RATE)
+                continue
+
+            dx = target_x - x
+            dy = target_y - y
+            dist = math.sqrt(dx * dx + dy * dy)
+
+            if dist < XY_TOLERANCE:
+                self.chassis.stop()
+                return
+
+            # 检查是否需要中途修正航向
+            heading_to_goal = math.atan2(dy, dx)
+            heading_error = abs(normalize_angle(heading_to_goal - yaw))
+            if heading_error > 0.3:  # ~17°，航向偏太多，停下来修正
+                self.chassis.stop()
+                print(f'    heading correction needed (error={math.degrees(heading_error):.0f}°)')
+                self.spin_to(heading_to_goal)
+
+            self.chassis.drive(DRIVE_SPEED)
+            time.sleep(ODOM_POLL_RATE)
+
+    def navigate_to(self, goal_x, goal_y, goal_yaw):
+        """完整导航到目标点：转向→直行→转向。"""
+        x, y, yaw = self.get_pose()
+        if x is None:
+            print('  ERROR: cannot read odom')
+            return False
+
+        dist = math.sqrt((goal_x - x) ** 2 + (goal_y - y) ** 2)
+        heading = math.atan2(goal_y - y, goal_x - x)
+
+        print(f'  Current: ({x:.2f}, {y:.2f}), yaw={math.degrees(yaw):.0f}°')
+        print(f'  Target:  ({goal_x:.2f}, {goal_y:.2f}), yaw={math.degrees(goal_yaw):.0f}°')
+        print(f'  Distance: {dist:.2f}m, heading: {math.degrees(heading):.0f}°')
+
+        # Step 1: 转向 — 面朝目标点
+        print(f'  [1/3] Spinning to face goal...')
+        self.spin_to(heading)
+
+        # Step 2: 直行 — 走到目标点
+        print(f'  [2/3] Driving to goal...')
+        self.drive_to(goal_x, goal_y)
+
+        # Step 3: 转向 — 调整到目标朝向
+        print(f'  [3/3] Spinning to goal yaw...')
+        self.spin_to(goal_yaw)
+
+        # 打印最终位置
+        fx, fy, fyaw = self.get_pose()
+        if fx is not None:
+            error = math.sqrt((goal_x - fx) ** 2 + (goal_y - fy) ** 2)
+            print(f'  Arrived: ({fx:.2f}, {fy:.2f}), yaw={math.degrees(fyaw):.0f}°, error={error:.2f}m')
+
+        return True
+
+    def stop(self):
+        try:
+            self.chassis.stop()
+        except Exception:
+            pass
 
 
 def main():
-    rclpy.init()
-    navigator = BasicNavigator()
+    nav = DiscreteNavigator()
 
-    # 持续订阅 /odom 用于诊断对比
-    latest_odom = [None]
-    def _odom_cb(msg):
-        latest_odom[0] = msg
-    odom_sub = navigator.create_subscription(Odometry, '/odom', _odom_cb, 10)
+    try:
+        for i, (x, y, yaw) in enumerate(GOALS):
+            print(f'\n[{i + 1}/{len(GOALS)}] Navigating to ({x}, {y}, yaw={math.degrees(yaw):.0f}°)')
+            success = nav.navigate_to(x, y, yaw)
+            if success:
+                print(f'  Goal {i + 1} done!\n')
+            else:
+                print(f'  Goal {i + 1} failed!\n')
+            time.sleep(1)
 
-    # 用当前 odom 位置设置 AMCL 初始位姿
-    set_initial_pose_from_odom(navigator)
-
-    # 等待 Nav2 完全就绪 (AMCL 定位完成、costmap 加载地图、所有节点 active)
-    print('Waiting for Nav2 to be fully active...')
-    navigator.waitUntilNav2Active()
-    print('Nav2 is ready!\n')
-
-    for i, (x, y, yaw) in enumerate(GOALS):
-        print(f'[{i + 1}/{len(GOALS)}] Navigating to ({x}, {y}, yaw={yaw:.2f}) ...')
-
-        goal_pose = create_pose(navigator, x, y, yaw)
-        navigator.goToPose(goal_pose)
-
-        while not navigator.isTaskComplete():
-            feedback = navigator.getFeedback()
-            if feedback:
-                fp = feedback.current_pose.pose.position
-                dist = feedback.distance_remaining
-                # 同时打印 odom 位置对比
-                odom_str = '?'
-                if latest_odom[0]:
-                    op = latest_odom[0].pose.pose.position
-                    odom_str = f'({op.x:.2f}, {op.y:.2f})'
-                print(f'  Nav2=({fp.x:.2f}, {fp.y:.2f})  '
-                      f'Odom={odom_str}  '
-                      f'remaining={dist:.2f}m')
-            time.sleep(2)
-
-        result = navigator.getResult()
-        if result == TaskResult.SUCCEEDED:
-            print(f'  Goal {i + 1} succeeded!\n')
-        elif result == TaskResult.CANCELED:
-            print(f'  Goal {i + 1} was canceled.\n')
-        elif result == TaskResult.FAILED:
-            print(f'  Goal {i + 1} failed.\n')
-
-    navigator.destroy_subscription(odom_sub)
-    print('All goals finished!')
-    rclpy.shutdown()
+        print('All goals finished!')
+    except KeyboardInterrupt:
+        print('\nInterrupted.')
+    finally:
+        nav.stop()
 
 
 if __name__ == '__main__':
