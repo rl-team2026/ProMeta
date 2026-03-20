@@ -60,6 +60,7 @@ class TopicBridge(Node):
         self.create_timer(0.02, self._poll_chassis_data)  # 50Hz
 
         # === 速度命令 → 底盘 SDK ===
+        self._last_cmd = None  # 避免重复发送相同命令
         self.cmd_vel_sub = self.create_subscription(
             Twist, '/cmd_vel', self.cmd_vel_callback, 10)
 
@@ -151,14 +152,26 @@ class TopicBridge(Node):
 
         底盘只能直行或原地自转，不能同时执行。
         策略：旋转优先 — 当角速度超过阈值时只旋转，否则只直行。
+        跳过与上次相同的命令，减少 SDK 调用延迟。
         """
         linear_x = msg.linear.x
         angular_z = msg.angular.z
 
         if abs(angular_z) > Config.ANGULAR_PRIORITY_THRESHOLD:
-            self.chassis.spin(angular_z)
+            cmd = ('spin', round(angular_z, 3))
         elif abs(linear_x) > Config.LINEAR_MIN_THRESHOLD:
-            self.chassis.drive(linear_x)
+            cmd = ('drive', round(linear_x, 3))
+        else:
+            cmd = ('stop', 0)
+
+        if cmd == self._last_cmd:
+            return
+        self._last_cmd = cmd
+
+        if cmd[0] == 'spin':
+            self.chassis.spin(cmd[1])
+        elif cmd[0] == 'drive':
+            self.chassis.drive(cmd[1])
         else:
             self.chassis.stop()
 
