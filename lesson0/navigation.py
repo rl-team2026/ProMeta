@@ -5,11 +5,10 @@ Nav2 导航脚本
 用法：python3 navigation.py [--goal NAME] [--all] [--list]
 
 架构：
-  topic_bridge.py: rabo SDK → /scan, /odom, /tf + /cmd_vel → SDK drive()/spin()
-  Nav2: map_server + AMCL + planner + controller + bt_navigator
+  topic_bridge.py: rabo SDK → /scan, /odom, /tf + map→odom TF + /cmd_vel → SDK
+  Nav2: map_server + planner + controller + bt_navigator (无AMCL, 定位靠odom)
 """
 
-import json
 import os
 import sys
 import time
@@ -36,7 +35,7 @@ NAV2_PARAMS = os.path.join(BASE_DIR, 'config', 'nav2_params.yaml')
 
 # 需要清理的进程名
 PROCESS_NAMES = [
-    'map_server', 'amcl', 'planner_server', 'controller_server',
+    'map_server', 'planner_server', 'controller_server',
     'behavior_server', 'bt_navigator', 'lifecycle_manager', 'topic_bridge',
 ]
 
@@ -147,48 +146,6 @@ def load_goals():
         return data.get('goals', []) if data else []
 
 
-def set_initial_pose():
-    """从 /odom 读取当前位姿，发布到 /initialpose 供 AMCL 使用。"""
-    try:
-        result = subprocess.run(
-            ['ros2', 'topic', 'echo', '/odom', '--once'],
-            capture_output=True, text=True, timeout=10)
-        if result.returncode != 0:
-            return
-        # ros2 topic echo 可能输出多个 YAML 文档，只取第一个
-        docs = list(yaml.safe_load_all(result.stdout))
-        if not docs:
-            return
-        odom_msg = docs[0]
-        pos = odom_msg['pose']['pose']['position']
-        ori = odom_msg['pose']['pose']['orientation']
-        x, y = pos['x'], pos['y']
-        oz, ow = ori['z'], ori['w']
-        yaw = math.atan2(2.0 * ow * oz, 1.0 - 2.0 * oz * oz)
-        print(f'  机器人位置: ({x:.2f}, {y:.2f}), yaw={math.degrees(yaw):.0f}°')
-        pose_msg = json.dumps({
-            "header": {"frame_id": "map"},
-            "pose": {"pose": {
-                "position": {"x": x, "y": y, "z": 0.0},
-                "orientation": {"x": 0.0, "y": 0.0, "z": oz, "w": ow}
-            }, "covariance": [0.0] * 36}
-        })
-        for attempt in range(3):
-            try:
-                subprocess.run([
-                    'ros2', 'topic', 'pub', '--once',
-                    '/initialpose',
-                    'geometry_msgs/msg/PoseWithCovarianceStamped',
-                    pose_msg,
-                ], capture_output=True, timeout=5)
-            except subprocess.TimeoutExpired:
-                pass
-            time.sleep(1)
-        print('  初始位姿已设置')
-    except Exception as e:
-        print(f'  WARNING: 无法设置初始位姿: {e}')
-
-
 def main():
     parser = argparse.ArgumentParser(description='Nav2 导航')
     parser.add_argument('--goal', type=str, help='导航到指定目标名称')
@@ -243,21 +200,19 @@ def main():
         print('============================================')
 
         # Step 0: 清理残留进程
-        print('\n[1/5] 清理残留进程...')
+        print('\n[1/4] 清理残留进程...')
         kill_existing()
 
-        # Step 1: 启动 topic_bridge (含 /cmd_vel 桥接)
-        print('[2/5] 启动 Topic Bridge...')
+        # Step 1: 启动 topic_bridge (odom定位 + /cmd_vel桥接 + map→odom TF)
+        print('[2/4] 启动 Topic Bridge...')
         launch([sys.executable, 'topic_bridge.py'], cwd=BASE_DIR)
         time.sleep(3)
 
-        # Step 2: 启动 Nav2 各节点
-        print('[3/5] 启动 Nav2 节点...')
+        # Step 2: 启动 Nav2 各节点 (无 AMCL，定位由 topic_bridge 的 odom 提供)
+        print('[3/4] 启动 Nav2 节点...')
         launch(['ros2', 'run', 'nav2_map_server', 'map_server',
                 '--ros-args', '-p', f'yaml_filename:={MAP_YAML}',
                 '--params-file', NAV2_PARAMS])
-        launch(['ros2', 'run', 'nav2_amcl', 'amcl',
-                '--ros-args', '--params-file', NAV2_PARAMS])
         launch(['ros2', 'run', 'nav2_planner', 'planner_server',
                 '--ros-args', '--params-file', NAV2_PARAMS])
         launch(['ros2', 'run', 'nav2_controller', 'controller_server',
@@ -268,15 +223,14 @@ def main():
                 '--ros-args', '--params-file', NAV2_PARAMS])
 
         wait_for_node('/map_server')
-        wait_for_node('/amcl')
         wait_for_node('/planner_server')
         wait_for_node('/controller_server')
         wait_for_node('/behavior_server')
         wait_for_node('/bt_navigator')
 
         # Step 3: lifecycle 激活
-        print('[4/5] 激活 lifecycle 节点...')
-        all_nodes = ['map_server', 'amcl', 'planner_server',
+        print('[4/4] 激活 lifecycle 节点...')
+        all_nodes = ['map_server', 'planner_server',
                      'controller_server', 'behavior_server', 'bt_navigator']
         node_names_str = str(all_nodes)
         launch(['ros2', 'run', 'nav2_lifecycle_manager', 'lifecycle_manager',
@@ -287,10 +241,6 @@ def main():
 
         wait_for_node('/lifecycle_manager')
         time.sleep(5)
-
-        # Step 4: 设置 AMCL 初始位姿
-        print('[5/5] 设置初始位姿...')
-        set_initial_pose()
 
         # 等待 NavigateToPose action server
         nav_client = NavigationClient()

@@ -50,9 +50,10 @@ class TopicBridge(Node):
             f'Chassis SDK initialized (id={Config.CHASSIS_ROBOT_ID}, '
             f'mode={Config.CHASSIS_MODE})')
 
-        # === base_link → laser_frame 静态 TF ===
+        # === 静态 TF ===
         self.static_tf_broadcaster = tf2_ros.StaticTransformBroadcaster(self)
         self._publish_laser_static_tf()
+        self._publish_map_odom_static_tf()
 
         # === 激光雷达桥接 ===
         self.scan_sub = self.create_subscription(
@@ -77,6 +78,17 @@ class TopicBridge(Node):
         self.get_logger().info(f'  CmdVel: /cmd_vel -> chassis SDK')
         self.get_logger().info(f'  Odom: chassis SDK -> /odom (50Hz)')
         self.get_logger().info(f'  TF:   chassis SDK -> /tf (odom->base_link)')
+
+    def _publish_map_odom_static_tf(self):
+        """发布 map → odom 静态变换 (identity)。
+        odom 数据本身精度很高，定位完全依赖 odom，不使用 AMCL。"""
+        t = TransformStamped()
+        t.header.stamp = self.get_clock().now().to_msg()
+        t.header.frame_id = 'map'
+        t.child_frame_id = self.odom_frame
+        t.transform.rotation.w = 1.0
+        self.static_tf_broadcaster.sendTransform(t)
+        self.get_logger().info('  Static TF: map -> odom (identity, odom-based localization)')
 
     def _publish_laser_static_tf(self):
         """发布 base_link → laser_frame 静态变换。"""
