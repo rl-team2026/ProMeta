@@ -152,9 +152,25 @@ def main():
         print(f'  /{name} ready')
 
     # ------------------------------------------------------------------
-    # Step 3.5: 用当前 odom 位置设置 AMCL 初始位姿
+    # Step 4: 用 lifecycle_manager 统一激活所有节点
     # ------------------------------------------------------------------
-    print('[3.5/4] Setting initial pose from chassis odom...')
+    print('[4/4] Starting lifecycle_manager (autostart)...')
+    node_names_str = str(all_nodes)
+    launch(['ros2', 'run', 'nav2_lifecycle_manager', 'lifecycle_manager',
+            '--ros-args',
+            '-p', 'autostart:=true',
+            '-p', f'node_names:={node_names_str}',
+            '-p', 'bond_timeout:=0.0'])
+
+    # 等待 lifecycle_manager 完成激活
+    wait_for_node('/lifecycle_manager')
+    time.sleep(10)
+
+    # ------------------------------------------------------------------
+    # Step 5: AMCL 激活后，用实际 odom 位置设置初始位姿
+    # 必须在 lifecycle 激活之后，否则 AMCL 会丢弃 /initialpose
+    # ------------------------------------------------------------------
+    print('[5/5] Setting initial pose from chassis odom...')
     try:
         sys.path.insert(0, SCRIPTS_DIR)
         from config import Config
@@ -169,7 +185,7 @@ def main():
             ow = odom['orientation']['w']
             yaw = math.atan2(2.0 * ow * oz, 1.0 - 2.0 * oz * oz)
             print(f'  Robot at ({x:.2f}, {y:.2f}), yaw={yaw:.2f}')
-            # 通过 ros2 topic pub 一次性发布初始位姿
+            # AMCL 已激活，发布初始位姿
             pose_msg = json.dumps({
                 "header": {"frame_id": "map"},
                 "pose": {"pose": {
@@ -183,24 +199,10 @@ def main():
                 'geometry_msgs/msg/PoseWithCovarianceStamped',
                 pose_msg,
             ], capture_output=True, timeout=10)
-            print('  Initial pose published.')
+            time.sleep(2)  # 等待 AMCL 收敛
+            print('  Initial pose set.')
     except Exception as e:
         print(f'  WARNING: Could not set initial pose: {e}')
-
-    # ------------------------------------------------------------------
-    # Step 4: 用 lifecycle_manager 统一激活所有节点
-    # ------------------------------------------------------------------
-    print('[4/4] Starting lifecycle_manager (autostart)...')
-    node_names_str = str(all_nodes)
-    launch(['ros2', 'run', 'nav2_lifecycle_manager', 'lifecycle_manager',
-            '--ros-args',
-            '-p', 'autostart:=true',
-            '-p', f'node_names:={node_names_str}',
-            '-p', 'bond_timeout:=0.0'])
-
-    # 等待 lifecycle_manager 完成激活
-    wait_for_node('/lifecycle_manager')
-    time.sleep(10)
 
     # ------------------------------------------------------------------
     # 完成
