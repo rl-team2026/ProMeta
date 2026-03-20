@@ -195,7 +195,7 @@ def normalize_angle(a):
 
 
 XY_TOL = 0.05
-YAW_TOL = math.radians(5)
+YAW_TOL = math.radians(2)
 SPIN_SPEED = 0.4
 DRIVE_SPEED = 0.075
 POLL_RATE = 0.05
