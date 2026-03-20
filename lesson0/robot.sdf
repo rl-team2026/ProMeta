@@ -1,0 +1,1092 @@
+        <model name="re999348215a38fdd48f6bce9ae0c5afc" rdtp_alias="R1 lite chassis" rdtp_id="8195d78d28b0f1ecc8b5ae7756159101" topic_prefix="tp_c75237409c86cb46f4ad7b81a6762c403cb2f2" rdtp_version="bfec9bb9-d9a5-4235-9ee0-ca8f78250da0" rdtp_modeltype="robot" robot_group_name="rg_8393df26c855c53475a96b7509623a96" robot_group_alias="Galaxea R1-Lite">
+            <static>
+                false
+            </static>
+            <self_collide>
+                false
+            </self_collide>
+            <pose>
+                3.8251 -6.2391 -0.2 0 0 3.14
+            </pose>
+            <link name="re99934_link_326d45331e" rdtp_id="link_0f593a18-4eac-4637-8a40-f7a4209ff82f" rdtp_version="5cc4869b-f1b1-47fb-95fe-faa42d2bdc40" rdtp_alias="base_link" rdtp_collisionCopyVisual="T" rdtp_collision_hidden="T" rdtp_update_type="donotRebuild" rdtp_updateRange="all" rdtp_visual_hidden="F">
+                <pose relative_to="">
+                    0 0 0 0 0 0
+                </pose>
+                <inertial auto="true"></inertial>
+                <collision name="robot_982f3bd7aaae63a62a000f5e7a3808d2base_link_collision">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <mesh>
+                            <uri>
+                                file://rdtp/meshes/8aea86b4c3d9ce7a28bd0b62952d6500.glb
+                            </uri>
+                            <scale>
+                                1 1 1
+                            </scale>
+                        </mesh>
+                    </geometry>
+                    <surface>
+                        <bounce>
+                            <restitution_coefficient>
+                                0.5
+                            </restitution_coefficient>
+                            <threshold>
+                                0.0001
+                            </threshold>
+                        </bounce>
+                        <friction>
+                            <ode>
+                                <mu>
+                                    1
+                                </mu>
+                            </ode>
+                        </friction>
+                    </surface>
+                    <density>
+                        10000
+                    </density>
+                </collision>
+                <visual name="robot_982f3bd7aaae63a62a000f5e7a3808d2base_link_visual">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <mesh>
+                            <uri>
+                                file://rdtp/meshes/8aea86b4c3d9ce7a28bd0b62952d6500.glb
+                            </uri>
+                            <scale>
+                                1 1 1
+                            </scale>
+                        </mesh>
+                    </geometry>
+                </visual>
+                <sensor rdtp_id="7c951e5fbb98b824d90fe5d0aacf9d83" name="sensor_835b426a03e3fe9a841253c302a5b399" rdtp_alias="" type="gpu_lidar" rdtp_option_serial="0">
+                    <always_on>
+                        false
+                    </always_on>
+                    <update_rate>
+                        30
+                    </update_rate>
+                    <visualize>
+                        false
+                    </visualize>
+                    <enable_metrics>
+                        false
+                    </enable_metrics>
+                    <pose relative_to="re99934_link_326d45331e">
+                        0.3 0 0.3 0 0 0
+                    </pose>
+                    <topic>
+                        tp_lid_6cd712582955befae5d716dca82aca8b
+                    </topic>
+                    <lidar>
+                        <scan>
+                            <horizontal>
+                                <samples>
+                                    180
+                                </samples>
+                                <resolution>
+                                    1
+                                </resolution>
+                                <min_angle>
+                                    -1.5707963267948966
+                                </min_angle>
+                                <max_angle>
+                                    1.5707963267948966
+                                </max_angle>
+                            </horizontal>
+                            <vertical>
+                                <samples>
+                                    1
+                                </samples>
+                                <resolution>
+                                    1
+                                </resolution>
+                                <min_angle>
+                                    -0.0017453292519943296
+                                </min_angle>
+                                <max_angle>
+                                    0
+                                </max_angle>
+                            </vertical>
+                        </scan>
+                        <range>
+                            <min>
+                                0.1
+                            </min>
+                            <max>
+                                10
+                            </max>
+                            <resolution>
+                                0
+                            </resolution>
+                        </range>
+                    </lidar>
+                </sensor>
+            </link>
+            <link name="re99934_link_7a6debb4f3" rdtp_id="link_1763fa14-ce4e-4a73-8e64-76bfafa4a5f4" rdtp_version="1eaf416a-494e-4394-805d-6628fba67b9e" rdtp_alias="steer_motor_link1" rdtp_collisionCopyVisual="T" rdtp_collision_hidden="T" rdtp_updateRange="all" rdtp_update_type="donotRebuild">
+                <pose relative_to="re99934_joint_f0225c21af">
+                    0 0 0 0 0 0
+                </pose>
+                <inertial auto="true"></inertial>
+                <collision name="robot_982f3bd7aaae63a62a000f5e7a3808d2steer_motor_link1_collision">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <mesh>
+                            <uri>
+                                file://rdtp/meshes/robot_22349286cb14538e439559a23a3812cb/meshes/steer_motor_link1.glb
+                            </uri>
+                            <scale>
+                                1 1 1
+                            </scale>
+                        </mesh>
+                    </geometry>
+                    <surface>
+                        <bounce>
+                            <restitution_coefficient>
+                                0.5
+                            </restitution_coefficient>
+                            <threshold>
+                                0.0001
+                            </threshold>
+                        </bounce>
+                        <friction>
+                            <ode>
+                                <mu>
+                                    0.009999999999999953
+                                </mu>
+                            </ode>
+                        </friction>
+                    </surface>
+                    <density>
+                        1000
+                    </density>
+                </collision>
+                <visual name="robot_982f3bd7aaae63a62a000f5e7a3808d2steer_motor_link1_visual">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <mesh>
+                            <uri>
+                                file://rdtp/meshes/robot_22349286cb14538e439559a23a3812cb/meshes/steer_motor_link1.glb
+                            </uri>
+                            <scale>
+                                1 1 1
+                            </scale>
+                        </mesh>
+                    </geometry>
+                </visual>
+            </link>
+            <link name="re99934_link_a1ce68b43d" rdtp_id="link_e8185c2f-2299-4afe-83f1-a0e464f20ed8" rdtp_version="53949ec5-39d1-4ab1-b987-5de6f4d93c80" rdtp_alias="wheel_motor_link1" rdtp_collisionCopyVisual="F" rdtp_collision_hidden="T" rdtp_update_type="donotRebuild" rdtp_updateRange="all" rdtp_visual_hidden="F">
+                <pose relative_to="re99934_joint_e3876c1ca8">
+                    0 0 0 0 0 0
+                </pose>
+                <inertial auto="true"></inertial>
+                <collision name="robot_982f3bd7aaae63a62a000f5e7a3808d2wheel_motor_link1_collision">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <sphere>
+                            <radius>
+                                0.07
+                            </radius>
+                        </sphere>
+                    </geometry>
+                    <surface>
+                        <bounce>
+                            <restitution_coefficient>
+                                0.5
+                            </restitution_coefficient>
+                            <threshold>
+                                0.0001
+                            </threshold>
+                        </bounce>
+                        <friction>
+                            <ode>
+                                <mu>
+                                    1
+                                </mu>
+                            </ode>
+                        </friction>
+                    </surface>
+                    <density>
+                        1000
+                    </density>
+                </collision>
+                <visual name="robot_982f3bd7aaae63a62a000f5e7a3808d2wheel_motor_link1_visual">
+                    <pose>
+                        0 0 0 1.57 0 0
+                    </pose>
+                    <geometry>
+                        <cylinder>
+                            <radius>
+                                0.07
+                            </radius>
+                            <length>
+                                0.05
+                            </length>
+                        </cylinder>
+                    </geometry>
+                    <material>
+                        <lighting>
+                            true
+                        </lighting>
+                        <ambient>
+                            0 0 0 1
+                        </ambient>
+                        <diffuse>
+                            0 0 0 1
+                        </diffuse>
+                        <specular>
+                            0.1 0.1 0.2 1
+                        </specular>
+                        <shininess>
+                            0
+                        </shininess>
+                        <emissive>
+                            0.1 0.1 0.2 1
+                        </emissive>
+                        <double_sided>
+                            false
+                        </double_sided>
+                        <pbr>
+                            <metal>
+                                <roughness>
+                                    0.6
+                                </roughness>
+                                <metalness>
+                                    0.6
+                                </metalness>
+                            </metal>
+                        </pbr>
+                    </material>
+                </visual>
+            </link>
+            <link name="re99934_link_7fa1c9c733" rdtp_id="link_a909a6b9-0127-4df8-adf0-b7b04ca97b0e" rdtp_version="4f9d2c50-a2ca-48f5-ba48-5940d3b46f25" rdtp_alias="steer_motor_link2" rdtp_collisionCopyVisual="T" rdtp_collision_hidden="T" rdtp_updateRange="all" rdtp_update_type="donotRebuild">
+                <pose relative_to="re99934_joint_8c694c2d0c">
+                    0 0 0 0 0 0
+                </pose>
+                <inertial auto="true"></inertial>
+                <collision name="robot_982f3bd7aaae63a62a000f5e7a3808d2steer_motor_link2_collision">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <mesh>
+                            <uri>
+                                file://rdtp/meshes/robot_22349286cb14538e439559a23a3812cb/meshes/steer_motor_link2.glb
+                            </uri>
+                            <scale>
+                                1 1 1
+                            </scale>
+                        </mesh>
+                    </geometry>
+                    <surface>
+                        <bounce>
+                            <restitution_coefficient>
+                                0.5
+                            </restitution_coefficient>
+                            <threshold>
+                                0.0001
+                            </threshold>
+                        </bounce>
+                    </surface>
+                    <density>
+                        1000
+                    </density>
+                </collision>
+                <visual name="robot_982f3bd7aaae63a62a000f5e7a3808d2steer_motor_link2_visual">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <mesh>
+                            <uri>
+                                file://rdtp/meshes/robot_22349286cb14538e439559a23a3812cb/meshes/steer_motor_link2.glb
+                            </uri>
+                            <scale>
+                                1 1 1
+                            </scale>
+                        </mesh>
+                    </geometry>
+                </visual>
+            </link>
+            <link name="re99934_link_951975b041" rdtp_id="link_6e02c7d3-9061-4dc6-be3d-cb5c9d166037" rdtp_version="ed9c8fd8-650f-418f-9690-54a0e4dd7699" rdtp_alias="wheel_motor_link2" rdtp_collisionCopyVisual="F" rdtp_collision_hidden="T" rdtp_update_type="donotRebuild" rdtp_updateRange="all" rdtp_visual_hidden="F">
+                <pose relative_to="re99934_joint_18de32ef7d">
+                    0 0 0 1.57 0 0
+                </pose>
+                <inertial auto="true"></inertial>
+                <collision name="robot_982f3bd7aaae63a62a000f5e7a3808d2wheel_motor_link2_collision">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <sphere>
+                            <radius>
+                                0.07
+                            </radius>
+                        </sphere>
+                    </geometry>
+                    <surface>
+                        <bounce>
+                            <restitution_coefficient>
+                                0.5
+                            </restitution_coefficient>
+                            <threshold>
+                                0.0001
+                            </threshold>
+                        </bounce>
+                        <friction>
+                            <ode>
+                                <mu>
+                                    0.9999999999999998
+                                </mu>
+                            </ode>
+                        </friction>
+                    </surface>
+                    <density>
+                        1000
+                    </density>
+                </collision>
+                <visual name="robot_982f3bd7aaae63a62a000f5e7a3808d2wheel_motor_link2_visual">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <cylinder>
+                            <radius>
+                                0.07
+                            </radius>
+                            <length>
+                                0.05
+                            </length>
+                        </cylinder>
+                    </geometry>
+                    <material>
+                        <lighting>
+                            true
+                        </lighting>
+                        <ambient>
+                            0 0 0 1
+                        </ambient>
+                        <diffuse>
+                            0 0 0 1
+                        </diffuse>
+                        <specular>
+                            0.1 0.1 0.2 1
+                        </specular>
+                        <shininess>
+                            0
+                        </shininess>
+                        <emissive>
+                            0.1 0.1 0.2 1
+                        </emissive>
+                        <double_sided>
+                            false
+                        </double_sided>
+                        <pbr>
+                            <metal>
+                                <roughness>
+                                    0.6
+                                </roughness>
+                                <metalness>
+                                    0.6
+                                </metalness>
+                            </metal>
+                        </pbr>
+                    </material>
+                </visual>
+            </link>
+            <link name="re99934_link_a85ce17e9a" rdtp_id="link_069adc9f-82d9-4165-91b2-2b6f58411f7f" rdtp_version="a0eab8fb-4019-429f-b635-466afb5c0958" rdtp_alias="steer_motor_link3" rdtp_collisionCopyVisual="T" rdtp_collision_hidden="T" rdtp_update_type="donotRebuild" rdtp_updateRange="all">
+                <pose relative_to="re99934_joint_e6aec451bb">
+                    0 0 0 0 0 0
+                </pose>
+                <inertial auto="true"></inertial>
+                <collision name="robot_982f3bd7aaae63a62a000f5e7a3808d2steer_motor_link3_collision">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <mesh>
+                            <uri>
+                                file://rdtp/meshes/robot_22349286cb14538e439559a23a3812cb/meshes/steer_motor_link3.glb
+                            </uri>
+                            <scale>
+                                1 1 1
+                            </scale>
+                        </mesh>
+                    </geometry>
+                    <surface>
+                        <bounce>
+                            <restitution_coefficient>
+                                0.5
+                            </restitution_coefficient>
+                            <threshold>
+                                0.0001
+                            </threshold>
+                        </bounce>
+                    </surface>
+                    <density>
+                        1000
+                    </density>
+                </collision>
+                <visual name="robot_982f3bd7aaae63a62a000f5e7a3808d2steer_motor_link3_visual">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <mesh>
+                            <uri>
+                                file://rdtp/meshes/robot_22349286cb14538e439559a23a3812cb/meshes/steer_motor_link3.glb
+                            </uri>
+                            <scale>
+                                1 1 1
+                            </scale>
+                        </mesh>
+                    </geometry>
+                </visual>
+            </link>
+            <link name="re99934_link_83521b8b8e" rdtp_id="link_938b5ee1-171d-4aee-9f91-36d761edf7c7" rdtp_version="8a34d4f0-d7bc-41b5-a2fd-6f80ab27db92" rdtp_alias="wheel_motor_link3" rdtp_collisionCopyVisual="F" rdtp_collision_hidden="T" rdtp_update_type="donotRebuild" rdtp_updateRange="all" rdtp_visual_hidden="F">
+                <pose relative_to="re99934_joint_b5d04eefd8">
+                    0 0 0 0 0 0
+                </pose>
+                <inertial auto="true"></inertial>
+                <collision name="robot_982f3bd7aaae63a62a000f5e7a3808d2wheel_motor_link3_collision">
+                    <pose>
+                        0 0 0 0 0 0
+                    </pose>
+                    <geometry>
+                        <sphere>
+                            <radius>
+                                0.07
+                            </radius>
+                        </sphere>
+                    </geometry>
+                    <surface>
+                        <bounce>
+                            <restitution_coefficient>
+                                0.5
+                            </restitution_coefficient>
+                            <threshold>
+                                0.0001
+                            </threshold>
+                        </bounce>
+                        <friction>
+                            <ode>
+                                <mu>
+                                    0.9999999999999998
+                                </mu>
+                            </ode>
+                        </friction>
+                    </surface>
+                    <density>
+                        1000
+                    </density>
+                </collision>
+                <visual name="robot_982f3bd7aaae63a62a000f5e7a3808d2wheel_motor_link3_visual">
+                    <pose>
+                        0 0 0 1.57 0 0
+                    </pose>
+                    <geometry>
+                        <cylinder>
+                            <radius>
+                                0.07
+                            </radius>
+                            <length>
+                                0.05
+                            </length>
+                        </cylinder>
+                    </geometry>
+                    <material>
+                        <lighting>
+                            true
+                        </lighting>
+                        <ambient>
+                            0 0 0 1
+                        </ambient>
+                        <diffuse>
+                            0 0 0 1
+                        </diffuse>
+                        <specular>
+                            0.1 0.1 0.2 1
+                        </specular>
+                        <shininess>
+                            0
+                        </shininess>
+                        <emissive>
+                            0.1 0.1 0.2 1
+                        </emissive>
+                        <double_sided>
+                            false
+                        </double_sided>
+                        <pbr>
+                            <metal>
+                                <roughness>
+                                    0.6
+                                </roughness>
+                                <metalness>
+                                    0.6
+                                </metalness>
+                            </metal>
+                        </pbr>
+                    </material>
+                </visual>
+            </link>
+            <joint name="re99934_joint_f0225c21af" rdtp_id="joint_c2d85b2b-1156-4591-a529-094ef02d3574" rdtp_version="b4f9fbab-9cf1-42d7-877a-c36905a22f30" type="revolute" rdtp_updateRange="all" rdtp_index="1" rdtp_alias="re99934_joint_f0225c21af">
+                <parent>
+                    re99934_link_326d45331e
+                </parent>
+                <child>
+                    re99934_link_7a6debb4f3
+                </child>
+                <pose relative_to="re99934_link_326d45331e">
+                    0.29263 -0.0014897 0.18165 0 0 0
+                </pose>
+                <axis>
+                    <dynamics>
+                        <damping>
+                            0.1
+                        </damping>
+                        <friction>
+                            0.05
+                        </friction>
+                        <spring_reference>
+                            0
+                        </spring_reference>
+                        <spring_stiffness>
+                            0
+                        </spring_stiffness>
+                    </dynamics>
+                    <limit>
+                        <lower>
+                            -3.1299999952078266
+                        </lower>
+                        <upper>
+                            3.1299999952078266
+                        </upper>
+                        <effort>
+                            10000
+                        </effort>
+                        <velocity>
+                            50
+                        </velocity>
+                        <stiffness>
+                            100000000
+                        </stiffness>
+                        <dissipation>
+                            1
+                        </dissipation>
+                    </limit>
+                    <xyz>
+                        0 0 1
+                    </xyz>
+                </axis>
+            </joint>
+            <joint name="re99934_joint_e3876c1ca8" rdtp_id="joint_3cb0b8ef-e2f4-4333-9e94-5ca0131f03d2" rdtp_version="824ed136-cd34-44f4-b2ef-9335e9c63aed" type="revolute" rdtp_alias="re99934_joint_e3876c1ca8" rdtp_updateRange="all" rdtp_index="2">
+                <parent>
+                    re99934_link_7a6debb4f3
+                </parent>
+                <child>
+                    re99934_link_a1ce68b43d
+                </child>
+                <axis>
+                    <dynamics>
+                        <damping>
+                            0.1
+                        </damping>
+                        <friction>
+                            0.05
+                        </friction>
+                        <spring_reference>
+                            0
+                        </spring_reference>
+                        <spring_stiffness>
+                            0
+                        </spring_stiffness>
+                    </dynamics>
+                    <limit>
+                        <lower>
+                            -100000000
+                        </lower>
+                        <upper>
+                            100000000
+                        </upper>
+                        <effort>
+                            300
+                        </effort>
+                        <velocity>
+                            100.00000000000001
+                        </velocity>
+                        <stiffness>
+                            100000000
+                        </stiffness>
+                        <dissipation>
+                            1
+                        </dissipation>
+                    </limit>
+                    <xyz>
+                        0 1 0
+                    </xyz>
+                </axis>
+                <pose relative_to="re99934_link_7a6debb4f3">
+                    0 0 -0.11165 0 0 0
+                </pose>
+            </joint>
+            <joint name="re99934_joint_8c694c2d0c" rdtp_id="joint_b2b0f535-7f48-4f48-86c7-5203d3a4f0ed" rdtp_version="6d111a41-8c91-468c-9900-d82262f93327" type="revolute" rdtp_updateRange="all" rdtp_index="3" rdtp_alias="re99934_joint_8c694c2d0c">
+                <parent>
+                    re99934_link_326d45331e
+                </parent>
+                <child>
+                    re99934_link_7fa1c9c733
+                </child>
+                <pose relative_to="re99934_link_326d45331e">
+                    -0.16737 0.23851 0.18165 0 0 0
+                </pose>
+                <axis>
+                    <dynamics>
+                        <damping>
+                            0.1
+                        </damping>
+                        <friction>
+                            0.05
+                        </friction>
+                        <spring_reference>
+                            0
+                        </spring_reference>
+                        <spring_stiffness>
+                            0
+                        </spring_stiffness>
+                    </dynamics>
+                    <limit>
+                        <lower>
+                            -3.1299999952078266
+                        </lower>
+                        <upper>
+                            3.1299999952078266
+                        </upper>
+                        <effort>
+                            10000
+                        </effort>
+                        <velocity>
+                            50
+                        </velocity>
+                        <stiffness>
+                            100000000
+                        </stiffness>
+                        <dissipation>
+                            1
+                        </dissipation>
+                    </limit>
+                    <xyz>
+                        0 0 1
+                    </xyz>
+                </axis>
+            </joint>
+            <joint name="re99934_joint_18de32ef7d" rdtp_id="joint_bec5deb6-ad1a-4d08-b806-c48287a53547" rdtp_version="204429f1-df8f-43e4-bf99-02a6bbb024e6" type="revolute" rdtp_alias="re99934_joint_18de32ef7d" rdtp_updateRange="all" rdtp_index="4">
+                <parent>
+                    re99934_link_7fa1c9c733
+                </parent>
+                <child>
+                    re99934_link_951975b041
+                </child>
+                <axis>
+                    <dynamics>
+                        <damping>
+                            0.1
+                        </damping>
+                        <friction>
+                            0.05
+                        </friction>
+                        <spring_reference>
+                            0
+                        </spring_reference>
+                        <spring_stiffness>
+                            0
+                        </spring_stiffness>
+                    </dynamics>
+                    <limit>
+                        <lower>
+                            -100000000
+                        </lower>
+                        <upper>
+                            100000000
+                        </upper>
+                        <effort>
+                            300
+                        </effort>
+                        <velocity>
+                            100.00000000000001
+                        </velocity>
+                        <stiffness>
+                            100000000
+                        </stiffness>
+                        <dissipation>
+                            1
+                        </dissipation>
+                    </limit>
+                    <xyz>
+                        0 1 0
+                    </xyz>
+                </axis>
+                <pose relative_to="re99934_link_7fa1c9c733">
+                    0 0 -0.11165 0 0 0
+                </pose>
+            </joint>
+            <joint name="re99934_joint_e6aec451bb" rdtp_id="joint_9488a84f-d743-48e9-a1d9-ec5c6a83255b" rdtp_version="fabf2dc8-5aed-4bf3-8713-bd4cb4032b9f" type="revolute" rdtp_updateRange="all" rdtp_index="5" rdtp_alias="re99934_joint_e6aec451bb">
+                <parent>
+                    re99934_link_326d45331e
+                </parent>
+                <child>
+                    re99934_link_a85ce17e9a
+                </child>
+                <pose relative_to="re99934_link_326d45331e">
+                    -0.16737 -0.24149 0.18165 0 0 0
+                </pose>
+                <axis>
+                    <dynamics>
+                        <damping>
+                            0.1
+                        </damping>
+                        <friction>
+                            0.05
+                        </friction>
+                        <spring_reference>
+                            0
+                        </spring_reference>
+                        <spring_stiffness>
+                            0
+                        </spring_stiffness>
+                    </dynamics>
+                    <limit>
+                        <lower>
+                            -3.1299999952078266
+                        </lower>
+                        <upper>
+                            3.1299999952078266
+                        </upper>
+                        <effort>
+                            10000
+                        </effort>
+                        <velocity>
+                            50
+                        </velocity>
+                        <stiffness>
+                            100000000
+                        </stiffness>
+                        <dissipation>
+                            1
+                        </dissipation>
+                    </limit>
+                    <xyz>
+                        0 0 1
+                    </xyz>
+                </axis>
+            </joint>
+            <joint name="re99934_joint_b5d04eefd8" rdtp_id="joint_2a35a8af-39fd-4d6d-bf9e-657e9fe8ecc1" rdtp_version="713bd157-0dbb-4531-ada1-656eba970781" type="revolute" rdtp_alias="re99934_joint_b5d04eefd8" rdtp_updateRange="all" rdtp_index="6">
+                <parent>
+                    re99934_link_a85ce17e9a
+                </parent>
+                <child>
+                    re99934_link_83521b8b8e
+                </child>
+                <axis>
+                    <dynamics>
+                        <damping>
+                            0.1
+                        </damping>
+                        <friction>
+                            0.05
+                        </friction>
+                        <spring_reference>
+                            0
+                        </spring_reference>
+                        <spring_stiffness>
+                            0
+                        </spring_stiffness>
+                    </dynamics>
+                    <limit>
+                        <lower>
+                            -100000000
+                        </lower>
+                        <upper>
+                            100000000
+                        </upper>
+                        <effort>
+                            300
+                        </effort>
+                        <velocity>
+                            100.00000000000001
+                        </velocity>
+                        <stiffness>
+                            100000000
+                        </stiffness>
+                        <dissipation>
+                            1
+                        </dissipation>
+                    </limit>
+                    <xyz>
+                        0 1 0
+                    </xyz>
+                </axis>
+                <pose relative_to="re99934_link_a85ce17e9a">
+                    0 0 -0.11165 0 0 0
+                </pose>
+            </joint>
+            <plugin filename="gz-sim-detachable-joint-system" name="gz::sim::systems::DetachableJoint" rdtp_id="b29e4325a7ab9d1ac5d89407a78950e4" rdtp_alias="">
+                <parent_link>
+                    re99934_link_326d45331e
+                </parent_link>
+                <child_model>
+                    r79c097faba19548f47d57a614d803edb
+                </child_model>
+                <child_link>
+                    r79c097_link_b4114b2ff4
+                </child_link>
+                <detach_topic>
+                    re99934_tp_detach_2f14e8b002
+                </detach_topic>
+                <attach_topic>
+                    re99934_tp_attach_427ba5f4dd
+                </attach_topic>
+                <output_topic>
+                    re99934_tp_djstate_51c4da0be9
+                </output_topic>
+            </plugin>
+            <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController" rdtp_id="9b1551464177fb45548da7f212d55a5f" rdtp_alias="" rdtp_option_serial="0">
+                <p_gain>
+                    50
+                </p_gain>
+                <i_gain>
+                    0
+                </i_gain>
+                <d_gain>
+                    10
+                </d_gain>
+                <i_max>
+                    1
+                </i_max>
+                <i_min>
+                    -1
+                </i_min>
+                <cmd_max>
+                    1000
+                </cmd_max>
+                <cmd_min>
+                    -1000
+                </cmd_min>
+                <use_velocity_commands>
+                    true
+                </use_velocity_commands>
+                <topic>
+                    re99934_tp_pm_10c3d99a96
+                </topic>
+                <joint_name>
+                    re99934_joint_f0225c21af
+                </joint_name>
+                <initial_position>
+                    0
+                </initial_position>
+            </plugin>
+            <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController" rdtp_id="0ea0a7ed625dca1eefdc35084ec2a3e5" rdtp_alias="" rdtp_option_serial="0">
+                <p_gain>
+                    50
+                </p_gain>
+                <i_gain>
+                    0
+                </i_gain>
+                <d_gain>
+                    10
+                </d_gain>
+                <i_max>
+                    1
+                </i_max>
+                <i_min>
+                    -1
+                </i_min>
+                <cmd_max>
+                    1000
+                </cmd_max>
+                <cmd_min>
+                    -1000
+                </cmd_min>
+                <use_velocity_commands>
+                    true
+                </use_velocity_commands>
+                <topic>
+                    re99934_tp_pm_463c91e187
+                </topic>
+                <joint_name>
+                    re99934_joint_8c694c2d0c
+                </joint_name>
+                <initial_position>
+                    0
+                </initial_position>
+            </plugin>
+            <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController" rdtp_id="a2d5de6b179ca071b199f7f8a9b75069" rdtp_alias="" rdtp_option_serial="0">
+                <p_gain>
+                    50
+                </p_gain>
+                <i_gain>
+                    0
+                </i_gain>
+                <d_gain>
+                    10
+                </d_gain>
+                <i_max>
+                    1
+                </i_max>
+                <i_min>
+                    -1
+                </i_min>
+                <cmd_max>
+                    1000
+                </cmd_max>
+                <cmd_min>
+                    -1000
+                </cmd_min>
+                <use_velocity_commands>
+                    true
+                </use_velocity_commands>
+                <topic>
+                    re99934_tp_pm_0e456adc1e
+                </topic>
+                <joint_name>
+                    re99934_joint_e6aec451bb
+                </joint_name>
+                <initial_position>
+                    0
+                </initial_position>
+            </plugin>
+            <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController" rdtp_id="765102867a497af3f286c389a75f3c6b" rdtp_alias="" rdtp_option_serial="0">
+                <topic>
+                    re99934_tp_sm_ddb958a9eb
+                </topic>
+                <initial_velocity>
+                    0
+                </initial_velocity>
+                <joint_name>
+                    re99934_joint_e3876c1ca8
+                </joint_name>
+                <p_gain>
+                    50
+                </p_gain>
+                <i_gain>
+                    0
+                </i_gain>
+                <d_gain>
+                    10
+                </d_gain>
+                <i_max>
+                    1
+                </i_max>
+                <i_min>
+                    -1
+                </i_min>
+                <cmd_max>
+                    1000
+                </cmd_max>
+                <cmd_min>
+                    -1000
+                </cmd_min>
+                <use_force_commands>
+                    false
+                </use_force_commands>
+            </plugin>
+            <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController" rdtp_id="e2a92776561cc11d4a24086e7cdae0cc" rdtp_alias="" rdtp_option_serial="0">
+                <topic>
+                    re99934_tp_sm_4c909668b7
+                </topic>
+                <initial_velocity>
+                    0
+                </initial_velocity>
+                <joint_name>
+                    re99934_joint_18de32ef7d
+                </joint_name>
+                <p_gain>
+                    50
+                </p_gain>
+                <i_gain>
+                    0
+                </i_gain>
+                <d_gain>
+                    10
+                </d_gain>
+                <i_max>
+                    1
+                </i_max>
+                <i_min>
+                    -1
+                </i_min>
+                <cmd_max>
+                    1000
+                </cmd_max>
+                <cmd_min>
+                    -1000
+                </cmd_min>
+                <use_force_commands>
+                    false
+                </use_force_commands>
+            </plugin>
+            <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController" rdtp_id="b6ec600906342c37cb747ad236fa09fb" rdtp_alias="" rdtp_option_serial="0">
+                <topic>
+                    re99934_tp_sm_826b0b9e9d
+                </topic>
+                <initial_velocity>
+                    0
+                </initial_velocity>
+                <joint_name>
+                    re99934_joint_b5d04eefd8
+                </joint_name>
+                <p_gain>
+                    50
+                </p_gain>
+                <i_gain>
+                    0
+                </i_gain>
+                <d_gain>
+                    10
+                </d_gain>
+                <i_max>
+                    1
+                </i_max>
+                <i_min>
+                    -1
+                </i_min>
+                <cmd_max>
+                    1000
+                </cmd_max>
+                <cmd_min>
+                    -1000
+                </cmd_min>
+                <use_force_commands>
+                    false
+                </use_force_commands>
+            </plugin>
+            <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher" rdtp_id="b8e3019c2d47fcb21911f88d0fb13167" rdtp_alias="ODOM" rdtp_option_serial="0">
+                <odom_topic>
+                    re99934_tp_odom_c0b8f659bb
+                </odom_topic>
+                <tf_topic>
+                    re99934_tp_odom_tf_92819cd460
+                </tf_topic>
+                <robot_base_frame>
+                    re99934_link_326d45331e
+                </robot_base_frame>
+                <odom_publish_frequency>
+                    50
+                </odom_publish_frequency>
+                <xyz_offset>
+                    0 0 0
+                </xyz_offset>
+                <rpy_offset>
+                    0 0 0
+                </rpy_offset>
+            </plugin>
+        </model>
