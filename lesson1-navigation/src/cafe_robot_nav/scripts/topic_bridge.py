@@ -57,10 +57,7 @@ class TopicBridge(Node):
         # === 里程计 + TF (通过 SDK 定时获取) ===
         self.odom_pub = self.create_publisher(Odometry, '/odom', 10)
         self.tf_broadcaster = tf2_ros.TransformBroadcaster(self)
-        self._odom_debug_logged = False
-        self._tf_debug_logged = False
-        # 20Hz 轮询底盘 SDK
-        self.create_timer(0.05, self._poll_chassis_data)
+        self.create_timer(0.05, self._poll_chassis_data)  # 20Hz
 
         # === 速度命令 → 底盘 SDK ===
         self.cmd_vel_sub = self.create_subscription(
@@ -98,96 +95,56 @@ class TopicBridge(Node):
 
     def _poll_chassis_data(self):
         """定时从底盘 SDK 获取里程计和 TF 数据并发布。"""
-        try:
-            odom_data = self.chassis.get_odom_data()
-            if odom_data is not None:
-                if not self._odom_debug_logged:
-                    self.get_logger().info(
-                        f'  Odom data type: {type(odom_data).__name__}, '
-                        f'attrs: {[a for a in dir(odom_data) if not a.startswith("_")]}')
-                    self.get_logger().info(f'  Odom data: {odom_data}')
-                    self._odom_debug_logged = True
-                self._publish_odom(odom_data)
-        except Exception as e:
-            if not self._odom_debug_logged:
-                self.get_logger().warn(f'get_odom_data() failed: {e}')
+        stamp = self.now()
 
-        try:
-            tf_data = self.chassis.get_tf_data()
-            if tf_data is not None:
-                if not self._tf_debug_logged:
-                    self.get_logger().info(
-                        f'  TF data type: {type(tf_data).__name__}, '
-                        f'attrs: {[a for a in dir(tf_data) if not a.startswith("_")]}')
-                    self.get_logger().info(f'  TF data: {tf_data}')
-                    self._tf_debug_logged = True
-                self._publish_tf(tf_data)
-        except Exception as e:
-            if not self._tf_debug_logged:
-                self.get_logger().warn(f'get_tf_data() failed: {e}')
+        # --- 里程计 ---
+        odom_data = self.chassis.get_odom_data()
+        if odom_data is not None:
+            msg = Odometry()
+            msg.header.stamp = stamp
+            msg.header.frame_id = self.odom_frame
+            msg.child_frame_id = self.base_frame
 
-    def _publish_odom(self, data):
-        """将 SDK odom 数据转换为 nav_msgs/Odometry 并发布。
+            pos = odom_data['position']
+            ori = odom_data['orientation']
+            msg.pose.pose.position.x = pos['x']
+            msg.pose.pose.position.y = pos['y']
+            msg.pose.pose.position.z = pos['z']
+            msg.pose.pose.orientation.x = ori['x']
+            msg.pose.pose.orientation.y = ori['y']
+            msg.pose.pose.orientation.z = ori['z']
+            msg.pose.pose.orientation.w = ori['w']
 
-        NOTE: 首次运行时先查看调试日志确认 data 的字段名，
-        然后根据实际字段完善此方法。
-        """
-        msg = Odometry()
-        msg.header.stamp = self.now()
-        msg.header.frame_id = self.odom_frame
-        msg.child_frame_id = self.base_frame
+            lv = odom_data['linear_velocity']
+            av = odom_data['angular_velocity']
+            msg.twist.twist.linear.x = lv['x']
+            msg.twist.twist.linear.y = lv['y']
+            msg.twist.twist.linear.z = lv['z']
+            msg.twist.twist.angular.x = av['x']
+            msg.twist.twist.angular.y = av['y']
+            msg.twist.twist.angular.z = av['z']
 
-        # 尝试从常见字段名读取位置
-        if hasattr(data, 'pose'):
-            # 可能是 ROS Odometry 消息格式
-            msg.pose = data.pose
-        else:
-            # 尝试直接属性
-            pos = msg.pose.pose.position
-            pos.x = getattr(data, 'x', getattr(data, 'position_x', 0.0))
-            pos.y = getattr(data, 'y', getattr(data, 'position_y', 0.0))
-            pos.z = getattr(data, 'z', getattr(data, 'position_z', 0.0))
+            self.odom_pub.publish(msg)
 
-            ori = msg.pose.pose.orientation
-            ori.x = getattr(data, 'qx', getattr(data, 'orientation_x', 0.0))
-            ori.y = getattr(data, 'qy', getattr(data, 'orientation_y', 0.0))
-            ori.z = getattr(data, 'qz', getattr(data, 'orientation_z', 0.0))
-            ori.w = getattr(data, 'qw', getattr(data, 'orientation_w', 1.0))
+        # --- TF (odom → base_link) ---
+        tf_data = self.chassis.get_tf_data()
+        if tf_data is not None:
+            t = TransformStamped()
+            t.header.stamp = stamp
+            t.header.frame_id = self.odom_frame
+            t.child_frame_id = self.base_frame
 
-        if hasattr(data, 'twist'):
-            msg.twist = data.twist
+            trans = tf_data['translation']
+            rot = tf_data['rotation']
+            t.transform.translation.x = trans['x']
+            t.transform.translation.y = trans['y']
+            t.transform.translation.z = trans['z']
+            t.transform.rotation.x = rot['x']
+            t.transform.rotation.y = rot['y']
+            t.transform.rotation.z = rot['z']
+            t.transform.rotation.w = rot['w']
 
-        self.odom_pub.publish(msg)
-
-    def _publish_tf(self, data):
-        """将 SDK TF 数据转换为 odom→base_link 变换并广播。
-
-        NOTE: 首次运行时先查看调试日志确认 data 的字段名，
-        然后根据实际字段完善此方法。
-        """
-        t = TransformStamped()
-        t.header.stamp = self.now()
-        t.header.frame_id = self.odom_frame
-        t.child_frame_id = self.base_frame
-
-        if hasattr(data, 'transforms'):
-            # TFMessage 格式，取第一个 transform
-            if data.transforms:
-                tf = data.transforms[0]
-                t.transform = tf.transform
-        elif hasattr(data, 'transform'):
-            t.transform = data.transform
-        else:
-            # 尝试直接属性
-            t.transform.translation.x = getattr(data, 'x', getattr(data, 'translation_x', 0.0))
-            t.transform.translation.y = getattr(data, 'y', getattr(data, 'translation_y', 0.0))
-            t.transform.translation.z = getattr(data, 'z', getattr(data, 'translation_z', 0.0))
-            t.transform.rotation.x = getattr(data, 'qx', getattr(data, 'rotation_x', 0.0))
-            t.transform.rotation.y = getattr(data, 'qy', getattr(data, 'rotation_y', 0.0))
-            t.transform.rotation.z = getattr(data, 'qz', getattr(data, 'rotation_z', 0.0))
-            t.transform.rotation.w = getattr(data, 'qw', getattr(data, 'rotation_w', 1.0))
-
-        self.tf_broadcaster.sendTransform(t)
+            self.tf_broadcaster.sendTransform(t)
 
     def cmd_vel_callback(self, msg: Twist):
         """将 Twist 分解为 drive/spin/stop 调用。
