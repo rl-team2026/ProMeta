@@ -66,6 +66,9 @@ class TopicBridge(Node):
         self._mode_switch_time = 0.0
         self.cmd_vel_sub = self.create_subscription(
             Twist, '/cmd_vel', self._cmd_vel_callback, 10)
+        # /cmd_vel_direct: 绕过迟滞直接控制底盘（微调阶段用）
+        self.cmd_vel_direct_sub = self.create_subscription(
+            Twist, '/cmd_vel_direct', self._cmd_vel_direct_callback, 10)
         self.create_timer(0.5, self._cmd_vel_watchdog)
 
         # === 里程计 + TF (通过 SDK 定时获取) ===
@@ -154,6 +157,22 @@ class TopicBridge(Node):
                 if self._cmd_vel_mode != 'stop':
                     self.chassis.stop()
                     self._cmd_vel_mode = 'stop'
+
+    def _cmd_vel_direct_callback(self, msg: Twist):
+        """直接控制底盘，无迟滞。微调阶段使用。"""
+        self._last_cmd_time = _time.time()
+        angular_z = msg.angular.z
+        linear_x = msg.linear.x
+
+        if abs(angular_z) > 0.01:
+            self.chassis.spin(angular_z)
+            self._cmd_vel_mode = 'spin'
+        elif abs(linear_x) > 0.005:
+            self.chassis.drive(linear_x)
+            self._cmd_vel_mode = 'drive'
+        else:
+            self.chassis.stop()
+            self._cmd_vel_mode = 'stop'
 
     def _cmd_vel_watchdog(self):
         if _time.time() - self._last_cmd_time > 2.0 and self._cmd_vel_mode != 'stop':

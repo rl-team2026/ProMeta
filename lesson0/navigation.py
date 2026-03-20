@@ -92,6 +92,7 @@ class NavigationClient(Node):
         self.action_client = ActionClient(
             self, NavigateToPose, 'navigate_to_pose')
         self.cmd_vel_pub = self.create_publisher(Twist, '/cmd_vel', 10)
+        self.cmd_vel_direct_pub = self.create_publisher(Twist, '/cmd_vel_direct', 10)
 
         # 订阅 /odom 获取位姿（由 topic_bridge 发布）
         self._odom_data = None
@@ -116,9 +117,16 @@ class NavigationClient(Node):
         msg.angular.z = angular_z
         self.cmd_vel_pub.publish(msg)
 
+    def send_direct(self, linear_x=0.0, angular_z=0.0):
+        """绕过 topic_bridge 迟滞，直接控制底盘。"""
+        msg = Twist()
+        msg.linear.x = linear_x
+        msg.angular.z = angular_z
+        self.cmd_vel_direct_pub.publish(msg)
+
     def stop(self):
         for _ in range(5):
-            self.send_cmd_vel()
+            self.send_direct()
             time.sleep(0.1)
 
     def wait_for_server(self, timeout=30.0):
@@ -194,8 +202,7 @@ POLL_RATE = 0.05
 
 
 def _spin_to(nav, target_yaw):
-    """原地转到目标航向，通过 /cmd_vel 控制。
-    最小角速度必须 > topic_bridge 的 SPIN_ENTER_THRESHOLD(0.3)。"""
+    """原地转到目标航向，通过 /cmd_vel_direct 直接控制（无迟滞）。"""
     while True:
         x, y, yaw = nav.get_pose()
         if yaw is None:
@@ -203,16 +210,16 @@ def _spin_to(nav, target_yaw):
             continue
         err = normalize_angle(target_yaw - yaw)
         if abs(err) < YAW_TOL:
-            nav.send_cmd_vel()
+            nav.send_direct()
             return
-        # 最小 0.35 确保超过 topic_bridge 的 spin 进入阈值(0.3)
-        speed = max(0.35, min(SPIN_SPEED, abs(err) * 0.8))
-        nav.send_cmd_vel(angular_z=speed if err > 0 else -speed)
+        # 接近目标时减速：最小 0.03，按误差比例缩放
+        speed = max(0.03, min(SPIN_SPEED, abs(err) * 0.5))
+        nav.send_direct(angular_z=speed if err > 0 else -speed)
         time.sleep(POLL_RATE)
 
 
 def _drive_to(nav, tx, ty):
-    """直行到目标点（先转向再走），通过 /cmd_vel 控制。"""
+    """直行到目标点，通过 /cmd_vel_direct 直接控制（无迟滞）。"""
     while True:
         x, y, yaw = nav.get_pose()
         if x is None:
@@ -221,15 +228,16 @@ def _drive_to(nav, tx, ty):
         dx, dy = tx - x, ty - y
         dist = math.sqrt(dx * dx + dy * dy)
         if dist < XY_TOL:
-            nav.send_cmd_vel()
+            nav.send_direct()
             return
         heading = math.atan2(dy, dx)
         h_err = abs(normalize_angle(heading - yaw))
         if h_err > 0.15:
-            nav.send_cmd_vel()
+            nav.send_direct()
             _spin_to(nav, heading)
+        # 接近目标时减速
         speed = max(0.02, min(DRIVE_SPEED, dist * 0.3))
-        nav.send_cmd_vel(linear_x=speed)
+        nav.send_direct(linear_x=speed)
         time.sleep(POLL_RATE)
 
 
@@ -253,7 +261,7 @@ def fine_tune_to_goal(nav, goal_x, goal_y, goal_yaw, hold_time=2.0):
             print(f'  [微调] 航向偏差 {math.degrees(yaw_err):.1f}°，修正中...')
             _spin_to(nav, goal_yaw)
 
-    nav.send_cmd_vel()
+    nav.send_direct()
 
     # 3. 验证：在目标姿态保持 hold_time 秒
     print(f'  [验证] 等待保持 {hold_time:.0f}s...')
@@ -283,7 +291,7 @@ def fine_tune_to_goal(nav, goal_x, goal_y, goal_yaw, hold_time=2.0):
                 _drive_to(nav, goal_x, goal_y)
             if yaw_err >= YAW_TOL:
                 _spin_to(nav, goal_yaw)
-            nav.send_cmd_vel()
+            nav.send_direct()
             in_tol_since = time.time()
 
         time.sleep(POLL_RATE)
