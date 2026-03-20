@@ -21,7 +21,7 @@ import argparse
 import rclpy
 from rclpy.node import Node
 from rclpy.action import ActionClient
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, Twist
 from nav2_msgs.action import NavigateToPose
 from action_msgs.msg import GoalStatus
 
@@ -86,6 +86,7 @@ class NavigationClient(Node):
         super().__init__('navigation_client')
         self.action_client = ActionClient(
             self, NavigateToPose, 'navigate_to_pose')
+        self.cmd_vel_pub = self.create_publisher(Twist, '/cmd_vel', 10)
 
     def wait_for_server(self, timeout=30.0):
         return self.action_client.wait_for_server(timeout_sec=timeout)
@@ -117,6 +118,9 @@ class NavigationClient(Node):
         result_future = goal_handle.get_result_async()
         rclpy.spin_until_future_complete(self, result_future)
         result = result_future.result()
+
+        # 导航结束，发送零速停车
+        self.cmd_vel_pub.publish(Twist())
 
         if result.status == GoalStatus.STATUS_SUCCEEDED:
             self.get_logger().info('导航成功!')
