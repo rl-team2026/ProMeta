@@ -113,6 +113,9 @@ class DiscreteNavigator(Node):
         self._plan_client = ActionClient(
             self, ComputePathToPose, 'compute_path_to_pose')
 
+        # 实时位置打印计时
+        self._last_print_time = 0.0
+
     def get_pose(self):
         """获取当前位置和航向。"""
         odom = self.chassis.get_odom_data()
@@ -165,6 +168,13 @@ class DiscreteNavigator(Node):
 
         return result.result.path.poses
 
+    def _print_status(self, x, y, yaw, action):
+        """每1秒打印一次实时位置。"""
+        now = time.time()
+        if now - self._last_print_time >= 1.0:
+            print(f'    [{action}] pos=({x:.3f}, {y:.3f}) yaw={math.degrees(yaw):.1f}°')
+            self._last_print_time = now
+
     def spin_to(self, target_yaw):
         """原地转到目标航向。接近目标时减速。"""
         while True:
@@ -177,6 +187,8 @@ class DiscreteNavigator(Node):
             if abs(error) < YAW_TOLERANCE:
                 self.chassis.stop()
                 return
+
+            self._print_status(x, y, yaw, f'spin err={math.degrees(error):.1f}°')
 
             speed = max(0.03, min(SPIN_SPEED, abs(error) * 0.5))
             speed = speed if error > 0 else -speed
@@ -198,6 +210,8 @@ class DiscreteNavigator(Node):
             if dist < XY_TOLERANCE:
                 self.chassis.stop()
                 return
+
+            self._print_status(x, y, yaw, f'drive dist={dist:.2f}m')
 
             heading_to_goal = math.atan2(dy, dx)
             heading_error = abs(normalize_angle(heading_to_goal - yaw))
