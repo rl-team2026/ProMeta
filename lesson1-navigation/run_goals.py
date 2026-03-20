@@ -43,8 +43,8 @@ GOALS = [
 # ============================================================================
 DRIVE_SPEED = 0.075           # 直行速度 (m/s)
 SPIN_SPEED = 0.1              # 自转速度 (rad/s)
-XY_TOLERANCE = 0.15           # 到达目标的距离容差 (m)
-YAW_TOLERANCE = 0.10          # 航向容差 (rad, ~5.7°)
+XY_TOLERANCE = 0.05           # 到达目标的距离容差 (m)
+YAW_TOLERANCE = 0.035         # 航向容差 (rad, ~2°)
 ODOM_POLL_RATE = 0.05         # 里程计轮询间隔 (s)
 
 
@@ -84,7 +84,7 @@ class DiscreteNavigator:
         return x, y, yaw
 
     def spin_to(self, target_yaw):
-        """原地转到目标航向。"""
+        """原地转到目标航向。接近目标时减速提升精度。"""
         while True:
             x, y, yaw = self.get_pose()
             if yaw is None:
@@ -96,13 +96,14 @@ class DiscreteNavigator:
                 self.chassis.stop()
                 return
 
-            # 根据误差方向选择旋转方向，速度固定
-            speed = SPIN_SPEED if error > 0 else -SPIN_SPEED
+            # 比例减速：误差小时降速，最低 0.03 rad/s
+            speed = max(0.03, min(SPIN_SPEED, abs(error) * 0.5))
+            speed = speed if error > 0 else -speed
             self.chassis.spin(speed)
             time.sleep(ODOM_POLL_RATE)
 
     def drive_to(self, target_x, target_y):
-        """直行到目标点（假设已对准方向）。"""
+        """直行到目标点。接近时减速，中途航向偏差过大自动修正。"""
         while True:
             x, y, yaw = self.get_pose()
             if x is None:
@@ -120,12 +121,14 @@ class DiscreteNavigator:
             # 检查是否需要中途修正航向
             heading_to_goal = math.atan2(dy, dx)
             heading_error = abs(normalize_angle(heading_to_goal - yaw))
-            if heading_error > 0.3:  # ~17°，航向偏太多，停下来修正
+            if heading_error > 0.15:  # ~8.6°，航向偏差较小就修正，提升精度
                 self.chassis.stop()
-                print(f'    heading correction needed (error={math.degrees(heading_error):.0f}°)')
+                print(f'    heading correction (error={math.degrees(heading_error):.0f}°)')
                 self.spin_to(heading_to_goal)
 
-            self.chassis.drive(DRIVE_SPEED)
+            # 比例减速：接近目标时降速，最低 0.02 m/s
+            speed = max(0.02, min(DRIVE_SPEED, dist * 0.3))
+            self.chassis.drive(speed)
             time.sleep(ODOM_POLL_RATE)
 
     def navigate_to(self, goal_x, goal_y, goal_yaw):

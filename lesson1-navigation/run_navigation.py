@@ -125,14 +125,14 @@ def main():
     wait_for_node('/lifecycle_manager')
     time.sleep(5)
 
-    # Step 4: 设置 AMCL 初始位姿
+    # Step 4: 设置 AMCL 初始位姿 (重试多次确保 AMCL 接收)
     print('Setting initial pose from /odom...')
     try:
+        import yaml
         result = subprocess.run(
             ['ros2', 'topic', 'echo', '/odom', '--once'],
             capture_output=True, text=True, timeout=10)
         if result.returncode == 0:
-            import yaml
             odom_msg = yaml.safe_load(result.stdout)
             pos = odom_msg['pose']['pose']['position']
             ori = odom_msg['pose']['pose']['orientation']
@@ -147,13 +147,15 @@ def main():
                     "orientation": {"x": 0.0, "y": 0.0, "z": oz, "w": ow}
                 }, "covariance": [0.0]*36}
             })
-            subprocess.run([
-                'ros2', 'topic', 'pub', '--once',
-                '/initialpose',
-                'geometry_msgs/msg/PoseWithCovarianceStamped',
-                pose_msg,
-            ], capture_output=True, timeout=10)
-            time.sleep(2)
+            # 重复发布 3 次，间隔 2 秒，确保 AMCL 已 active 时能收到
+            for attempt in range(3):
+                subprocess.run([
+                    'ros2', 'topic', 'pub', '--once',
+                    '/initialpose',
+                    'geometry_msgs/msg/PoseWithCovarianceStamped',
+                    pose_msg,
+                ], capture_output=True, timeout=10)
+                time.sleep(2)
             print('  Initial pose set.')
     except Exception as e:
         print(f'  WARNING: Could not set initial pose: {e}')
