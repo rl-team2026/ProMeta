@@ -192,6 +192,7 @@ class Navigator:
         3. 在目标姿态保持 hold_time 秒
         返回 True=成功, False=失败
         """
+        x, y, yaw = float(x), float(y), float(yaw)
         print(f'[Navigator] 导航到 ({x:.3f}, {y:.3f}, yaw={math.degrees(yaw):.1f}°)')
         self._send_nav2_goal(x, y, yaw)
         success = self._fine_tune(x, y, yaw, hold_time)
@@ -208,7 +209,7 @@ class Navigator:
         print('[Navigator] 关闭中...')
         time.sleep(1)
         if self._node:
-            self._node.stop()
+        self._node.stop()
             self._node.destroy_node()
             self._node = None
         self._cleanup_procs()
