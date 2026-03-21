@@ -58,7 +58,7 @@ GRASP_YAW = 0.0
 LEFT_PLACE_JOINTS = [-0.33, 2.55, -1.20, -1.35, 0.33, 0.00]
 RIGHT_PLACE_JOINTS = [0.33, 2.55, -1.20, -1.35, 0.33, 0.00]
 
-TORSO_DROP = 0.29  # 放置时躯干下降距离 (m)
+TORSO_DROP = 0.28  # 放置时躯干下降距离 (m)
 
 
 # ------------------------------------------------------------------ #
@@ -214,7 +214,7 @@ class Serve:
             gripper.release()
             time.sleep(0.5)
             # 躯干下降
-            torso.set_height(torso.get_height() - 0.165)
+            torso.set_height(torso.get_height() - 0.155)
             time.sleep(0.5)
             # 夹爪抓取
             gripper.grasp()
