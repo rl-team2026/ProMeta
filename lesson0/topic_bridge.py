@@ -17,6 +17,7 @@ import argparse
 import math
 import os
 import sys
+import threading as _threading
 import time as _time
 
 import rclpy
@@ -50,6 +51,7 @@ class TopicBridge(Node):
         self.chassis = GalaxeaR1LiteChassis(
             robot_id=robot_id, mode=mode,
         )
+        self._chassis_lock = _threading.Lock()
         self.get_logger().info(
             f'Chassis SDK initialized (id={robot_id}, mode={mode})')
 
@@ -127,39 +129,40 @@ class TopicBridge(Node):
         angular_z = msg.angular.z
         linear_x = msg.linear.x
 
-        # 最小保持时间内不切换模式，只更新同模式速度
-        if now - self._mode_switch_time < self.MODE_HOLD_TIME:
-            if self._cmd_vel_mode == 'spin':
-                self.chassis.spin(angular_z)
-            elif self._cmd_vel_mode == 'drive':
-                self.chassis.drive(linear_x)
-            return
+        with self._chassis_lock:
+            # 最小保持时间内不切换模式，只更新同模式速度
+            if now - self._mode_switch_time < self.MODE_HOLD_TIME:
+                if self._cmd_vel_mode == 'spin':
+                    self.chassis.spin(angular_z)
+                elif self._cmd_vel_mode == 'drive':
+                    self.chassis.drive(linear_x)
+                return
 
-        if self._cmd_vel_mode == 'spin':
-            # spin 模式: 角速度低于退出阈值才切回 drive
-            if abs(angular_z) < self.SPIN_EXIT_THRESHOLD and abs(linear_x) > 0.01:
-                self.chassis.drive(linear_x)
-                self._cmd_vel_mode = 'drive'
-                self._mode_switch_time = now
-            elif abs(angular_z) >= self.SPIN_EXIT_THRESHOLD:
-                self.chassis.spin(angular_z)
-            else:
-                self.chassis.stop()
-                self._cmd_vel_mode = 'stop'
-                self._mode_switch_time = now
-        else:
-            # drive/stop 模式: 角速度超过进入阈值才切到 spin
-            if abs(angular_z) > self.SPIN_ENTER_THRESHOLD:
-                self.chassis.spin(angular_z)
-                self._cmd_vel_mode = 'spin'
-                self._mode_switch_time = now
-            elif abs(linear_x) > 0.01:
-                self.chassis.drive(linear_x)
-                self._cmd_vel_mode = 'drive'
-            else:
-                if self._cmd_vel_mode != 'stop':
+            if self._cmd_vel_mode == 'spin':
+                # spin 模式: 角速度低于退出阈值才切回 drive
+                if abs(angular_z) < self.SPIN_EXIT_THRESHOLD and abs(linear_x) > 0.01:
+                    self.chassis.drive(linear_x)
+                    self._cmd_vel_mode = 'drive'
+                    self._mode_switch_time = now
+                elif abs(angular_z) >= self.SPIN_EXIT_THRESHOLD:
+                    self.chassis.spin(angular_z)
+                else:
                     self.chassis.stop()
                     self._cmd_vel_mode = 'stop'
+                    self._mode_switch_time = now
+            else:
+                # drive/stop 模式: 角速度超过进入阈值才切到 spin
+                if abs(angular_z) > self.SPIN_ENTER_THRESHOLD:
+                    self.chassis.spin(angular_z)
+                    self._cmd_vel_mode = 'spin'
+                    self._mode_switch_time = now
+                elif abs(linear_x) > 0.01:
+                    self.chassis.drive(linear_x)
+                    self._cmd_vel_mode = 'drive'
+                else:
+                    if self._cmd_vel_mode != 'stop':
+                        self.chassis.stop()
+                        self._cmd_vel_mode = 'stop'
 
     def _cmd_vel_direct_callback(self, msg: Twist):
         """直接控制底盘，无迟滞。微调阶段使用。"""
@@ -167,20 +170,22 @@ class TopicBridge(Node):
         angular_z = msg.angular.z
         linear_x = msg.linear.x
 
-        if abs(angular_z) > 0.01:
-            self.chassis.spin(angular_z)
-            self._cmd_vel_mode = 'spin'
-        elif abs(linear_x) > 0.005:
-            self.chassis.drive(linear_x)
-            self._cmd_vel_mode = 'drive'
-        else:
-            self.chassis.stop()
-            self._cmd_vel_mode = 'stop'
+        with self._chassis_lock:
+            if abs(angular_z) > 0.01:
+                self.chassis.spin(angular_z)
+                self._cmd_vel_mode = 'spin'
+            elif abs(linear_x) > 0.005:
+                self.chassis.drive(linear_x)
+                self._cmd_vel_mode = 'drive'
+            else:
+                self.chassis.stop()
+                self._cmd_vel_mode = 'stop'
 
     def _cmd_vel_watchdog(self):
         if _time.time() - self._last_cmd_time > 2.0 and self._cmd_vel_mode != 'stop':
             self.get_logger().warn('cmd_vel 超时，自动停止')
-            self.chassis.stop()
+            with self._chassis_lock:
+                self.chassis.stop()
             self._cmd_vel_mode = 'stop'
 
     def scan_callback(self, msg: LaserScan):
@@ -191,7 +196,8 @@ class TopicBridge(Node):
     def _poll_chassis_data(self):
         """定时从底盘 SDK 获取里程计，同时发布 /odom 和 odom→base_link TF。"""
         try:
-            odom_data = self.chassis.get_odom_data()
+            with self._chassis_lock:
+                odom_data = self.chassis.get_odom_data()
         except (TimeoutError, Exception) as e:
             if not hasattr(self, '_odom_warn_logged'):
                 self.get_logger().warn(f'等待 odom 数据: {e}')
@@ -260,7 +266,10 @@ def main(robot_id, laser_topic, mode='sim'):
     rclpy.init()
     node = TopicBridge(robot_id=robot_id, laser_topic=laser_topic, mode=mode)
     try:
-        rclpy.spin(node)
+        from rclpy.executors import MultiThreadedExecutor
+        executor = MultiThreadedExecutor(num_threads=4)
+        executor.add_node(node)
+        executor.spin()
     except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
     finally:
