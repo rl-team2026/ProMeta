@@ -255,7 +255,7 @@ class TopicBridge(Node):
 
         # --- 每5秒打印一次 odom 位置 ---
         now_sec = _time.time()
-        if now_sec - self._last_odom_log_time >= 5.0:
+        if now_sec - self._last_odom_log_time >= 30.0:
             yaw = math.atan2(
                 2.0 * ori['w'] * ori['z'],
                 1.0 - 2.0 * ori['z'] * ori['z'])

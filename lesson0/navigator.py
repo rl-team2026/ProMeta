@@ -291,11 +291,14 @@ class Navigator:
         return ok
 
     def _feedback_cb(self, feedback_msg):
+        now = time.time()
+        if now - getattr(self, '_last_fb_time', 0) < 2.0:
+            return
+        self._last_fb_time = now
         fb = feedback_msg.feedback
         pos = fb.current_pose.pose.position
         remaining = fb.distance_remaining
-        print(f'\r  距目标: {remaining:.2f}m  当前: ({pos.x:.2f}, {pos.y:.2f})  ',
-              end='', flush=True)
+        print(f'  距目标: {remaining:.2f}m  当前: ({pos.x:.2f}, {pos.y:.2f})')
 
     def _spin_to(self, target_yaw):
         node = self._node
