@@ -25,6 +25,10 @@ slam_toolbox:
     use_scan_matching: true
     use_scan_barycenter: true
 
+    # 不发布 map→odom TF，由 topic_bridge 发布 identity
+    # 这样地图直接在 odom 坐标系下建立，导航时 identity TF 完全匹配
+    publish_map_transform: false
+
     # 回环检测
     do_loop_closing: true
     loop_match_minimum_chain_size: 10
