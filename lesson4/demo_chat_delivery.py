@@ -1,12 +1,16 @@
 """
 demo_chat_delivery.py
-咖啡送餐聊天机器人 demo。
+咖啡送餐聊天机器人 demo（通过 RemoteControl 遥控器交互）。
 
 流程:
-    1. 机器人主动询问用户希望把咖啡送到几号桌
-    2. 用户可能用各种个性化方式回答（如"靠窗那桌"、"老位置"、"3号"等）
+    1. 机器人通过遥控器聊天控件主动询问用户希望把咖啡送到几号桌
+    2. 用户通过聊天控件回答（如"靠窗那桌"、"3号"等）
     3. 机器人通过 LLM 提取桌号，向用户确认
     4. 用户确认后输出最终桌号
+
+控件配置:
+    remote_id: ccc183c575fbcb30978bd2972a8640c53
+    chat 控件 id: d99ab52359014b409d1ef5394d126b29
 
 使用:
     python demo_chat_delivery.py
@@ -15,12 +19,19 @@ demo_chat_delivery.py
 import sys
 import os
 import json
+import threading
 
-# 导入项目根目录的统一配置（确保 RDTP_USER_SCENE 等环境变量已设置）
+import rclpy
+from rclpy.executors import SingleThreadedExecutor
+
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from config import Config  # noqa: F401
 
-from rabo_dev_kit import Chat
+from rabo_dev_kit import Chat, RemoteControl
+
+# ─── 配置 ───
+REMOTE_ID = 'ccc183c575fbcb30978bd2972a8640c53'
+CHAT_WIDGET_ID = 'd99ab52359014b409d1ef5394d126b29'
 
 SYSTEM_PROMPT = """\
 你是一个咖啡厅服务机器人的对话助手。你的任务是从用户的回答中提取他们想要送咖啡到的桌号。
@@ -34,14 +45,12 @@ SYSTEM_PROMPT = """\
 - 只输出 JSON，不要输出其他内容
 """
 
-SESSION_ID = "cafe_delivery_001"
+SESSION_ID = 'cafe_delivery_001'
 
 
 def parse_llm_response(response: str) -> dict:
     """从 LLM 回复中解析 JSON。"""
-    # 尝试直接解析
     text = response.strip()
-    # 去除可能的 markdown 代码块标记
     if text.startswith('```'):
         text = text.split('\n', 1)[1] if '\n' in text else text[3:]
         if text.endswith('```'):
@@ -49,82 +58,132 @@ def parse_llm_response(response: str) -> dict:
         text = text.strip()
     if text.startswith('json'):
         text = text[4:].strip()
-
     try:
         return json.loads(text)
     except json.JSONDecodeError:
         return {"table": None, "reply": response}
 
 
-def main():
-    llm = Chat(system_prompt=SYSTEM_PROMPT)
+class CafeDeliveryBot:
+    """咖啡送餐聊天机器人，通过 RemoteControl 聊天控件交互。"""
 
-    print('=' * 50)
-    print('  咖啡厅送餐机器人')
-    print('=' * 50)
-    print()
+    def __init__(self):
+        self.llm = Chat(system_prompt=SYSTEM_PROMPT)
+        self.rc = RemoteControl(
+            remote_id=REMOTE_ID,
+            callback=self._on_remote_data,
+        )
+        self.messages = []
+        self.confirmed_table = None
+        self._waiting_confirm = False
+        self._pending_table = None
+        self._done = threading.Event()
 
-    # 第一轮：机器人主动询问
-    greeting = "您好！请问您希望把咖啡送到几号桌呢？"
-    print(f'机器人: {greeting}')
+        # 发送问候
+        greeting = '您好！请问您希望把咖啡送到几号桌呢？'
+        self._send_reply(greeting)
+        self.messages.append({"role": "assistant", "content": json.dumps(
+            {"table": None, "reply": greeting}, ensure_ascii=False)})
 
-    # 对话历史
-    messages = [
-        {"role": "assistant", "content": json.dumps(
-            {"table": None, "reply": greeting}, ensure_ascii=False)},
-    ]
+    def _send_reply(self, text):
+        """向聊天控件发送机器人回复。"""
+        self.rc.send(CHAT_WIDGET_ID, text)
+        print(f'机器人: {text}')
 
-    confirmed_table = None
-
-    while confirmed_table is None:
-        # 获取用户输入
-        user_input = input('\n你: ').strip()
+    def _on_remote_data(self, data):
+        """处理遥控器回调数据。"""
+        chat_data = data.get(CHAT_WIDGET_ID)
+        if not chat_data:
+            return
+        user_input = chat_data.get('value', '').strip()
         if not user_input:
-            continue
-        if user_input.lower() in ('quit', 'exit', 'q'):
-            print('\n机器人: 好的，再见！')
-            break
+            return
 
-        # 发送给 LLM
-        messages.append({"role": "user", "content": user_input})
-        response = llm.chat(messages, session_id=SESSION_ID)
+        print(f'用户: {user_input}')
+
+        if self._waiting_confirm:
+            self._handle_confirm(user_input)
+        else:
+            self._handle_chat(user_input)
+
+    def _handle_chat(self, user_input):
+        """处理用户聊天消息，提取桌号。"""
+        self.messages.append({"role": "user", "content": user_input})
+        response = self.llm.chat(self.messages, session_id=SESSION_ID)
         result = parse_llm_response(response)
 
         reply = result.get("reply", response)
         table = result.get("table")
 
         if table is not None:
-            # LLM 提取到了桌号，向用户确认
-            print(f'\n机器人: 好的，我确认一下——您要把咖啡送到 {table} 号桌，对吗？')
-            messages.append({"role": "assistant", "content": response})
-
-            confirm = input('\n你: ').strip()
-            messages.append({"role": "user", "content": confirm})
-
-            # 让 LLM 判断用户是否确认
-            confirm_response = llm.chat(
-                [{"role": "user", "content":
-                  f'用户说了"{confirm}"，他是在确认送到{table}号桌吗？'
-                  f'回复 JSON: {{"confirmed": true/false, "reply": "回复文本"}}'}]
-            )
-            confirm_result = parse_llm_response(confirm_response)
-
-            if confirm_result.get("confirmed", False):
-                confirmed_table = table
-                print(f'\n机器人: {confirm_result.get("reply", f"收到！马上为您将咖啡送到 {table} 号桌！")}')
-            else:
-                print(f'\n机器人: {confirm_result.get("reply", "好的，那请您再告诉我要送到几号桌呢？")}')
+            self._pending_table = table
+            self._waiting_confirm = True
+            confirm_msg = f'好的，我确认一下——您要把咖啡送到 {table} 号桌，对吗？'
+            self._send_reply(confirm_msg)
+            self.messages.append({"role": "assistant", "content": response})
         else:
-            # 无法确定桌号，继续追问
-            print(f'\n机器人: {reply}')
-            messages.append({"role": "assistant", "content": response})
+            self._send_reply(reply)
+            self.messages.append({"role": "assistant", "content": response})
 
-    if confirmed_table is not None:
-        print(f'\n{"=" * 50}')
-        print(f'  最终确认: 送咖啡到 {confirmed_table} 号桌')
-        print(f'{"=" * 50}')
+    def _handle_confirm(self, user_input):
+        """处理用户对桌号的确认。"""
+        self._waiting_confirm = False
+        confirm_response = self.llm.chat(
+            [{"role": "user", "content":
+              f'用户说了"{user_input}"，他是在确认送到{self._pending_table}号桌吗？'
+              f'回复 JSON: {{"confirmed": true/false, "reply": "回复文本"}}'}]
+        )
+        confirm_result = parse_llm_response(confirm_response)
 
-    return confirmed_table
+        if confirm_result.get("confirmed", False):
+            self.confirmed_table = self._pending_table
+            reply = confirm_result.get("reply",
+                                       f"收到！马上为您将咖啡送到 {self._pending_table} 号桌！")
+            self._send_reply(reply)
+            print(f'\n{"=" * 50}')
+            print(f'  最终确认: 送咖啡到 {self.confirmed_table} 号桌')
+            print(f'{"=" * 50}')
+            self._done.set()
+        else:
+            reply = confirm_result.get("reply", "好的，那请您再告诉我要送到几号桌呢？")
+            self._send_reply(reply)
+            self._pending_table = None
+
+    def wait_for_result(self, timeout=120):
+        """等待用户确认桌号，返回桌号或 None。"""
+        self._done.wait(timeout=timeout)
+        return self.confirmed_table
+
+
+def main():
+    rclpy.init()
+
+    print('=' * 50)
+    print('  咖啡厅送餐机器人 (RemoteControl)')
+    print('=' * 50)
+    print()
+
+    bot = CafeDeliveryBot()
+
+    try:
+        executor = SingleThreadedExecutor()
+        executor.add_node(bot.rc)
+
+        # 在后台 spin，等待用户通过遥控器聊天
+        spin_thread = threading.Thread(target=executor.spin, daemon=True)
+        spin_thread.start()
+
+        table = bot.wait_for_result(timeout=120)
+        if table is None:
+            print('\n超时，未收到确认。')
+
+    except KeyboardInterrupt:
+        print('\n中断')
+    finally:
+        bot.rc.destroy_node()
+        rclpy.shutdown()
+
+    return bot.confirmed_table
 
 
 if __name__ == '__main__':
