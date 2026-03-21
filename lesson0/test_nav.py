@@ -27,7 +27,7 @@ def main():
             print(f'当前位置: ({x:.3f}, {y:.3f}), yaw={math.degrees(yaw):.1f}°')
 
         # 导航到目标
-        success = nav.nav_to(2.55, -3.0, math.radians(180))
+        success = nav.nav_to(2.55, -3.0, math.radians(0))
         print(f'导航结果: {"成功" if success else "失败"}')
 
     except KeyboardInterrupt:
