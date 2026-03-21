@@ -119,7 +119,7 @@ class TopicBridge(Node):
         return self.get_clock().now().to_msg()
 
     # 迟滞阈值：避免 spin/drive 频繁切换（每次切换底盘速度归零）
-    SPIN_ENTER_THRESHOLD = 0.3    # 从 drive/stop 进入 spin 需要的角速度
+    SPIN_ENTER_THRESHOLD = 0.15   # 从 drive/stop 进入 spin 需要的角速度
     SPIN_EXIT_THRESHOLD = 0.05    # 从 spin 退回 drive 的角速度
     MODE_HOLD_TIME = 0.5          # 最小模式保持时间(秒)
 
