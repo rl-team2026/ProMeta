@@ -214,13 +214,13 @@ class Serve:
             gripper.release()
             time.sleep(0.5)
             # 躯干下降
-            torso.set_height(torso.get_height() - 0.15)
+            torso.set_height(torso.get_height() - 0.165)
             time.sleep(0.5)
             # 夹爪抓取
             gripper.grasp()
             time.sleep(0.5)
             # 躯干抬升
-            torso.set_height(torso.get_height() + 0.15)
+            torso.home()
             time.sleep(0.5)
             # 手臂收回
             if use_left:
