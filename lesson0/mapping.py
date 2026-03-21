@@ -107,7 +107,12 @@ def main():
     # Step 1: 启动 topic_bridge
     print('\n[1/3] Starting Topic Bridge...')
     bg_processes.append(
-        subprocess.Popen([sys.executable, 'topic_bridge.py'], cwd=BASE_DIR))
+        subprocess.Popen([
+            sys.executable, 'topic_bridge.py',
+            '--robot-id', Config.CHASSIS_ROBOT_ID,
+            '--laser-topic', Config.LASER_SCAN_TOPIC,
+            '--mode', Config.CHASSIS_MODE,
+        ], cwd=BASE_DIR))
     time.sleep(3)
 
     # Step 2: 启动 SLAM Toolbox
