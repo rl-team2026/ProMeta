@@ -13,6 +13,7 @@ topic_bridge.py - rabo 话题桥接 + 里程计/TF 发布节点
 ============================================================================
 """
 
+import argparse
 import math
 import os
 import sys
@@ -26,14 +27,18 @@ from geometry_msgs.msg import Twist, TransformStamped
 import tf2_ros
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from config import Config
 from rabo_robocap import GalaxeaR1LiteChassis
+
+
+LASER_X = 0.3
+LASER_Y = 0.0
+LASER_Z = 0.3
 
 
 class TopicBridge(Node):
     """桥接 rabo 激光雷达话题到 Nav2，通过底盘 SDK 发布里程计和 TF。"""
 
-    def __init__(self):
+    def __init__(self, robot_id, laser_topic, mode='sim'):
         super().__init__('topic_bridge')
 
         # Nav2 标准 frame 名称
@@ -43,12 +48,10 @@ class TopicBridge(Node):
 
         # === 底盘 SDK 初始化 (仅用于读取里程计) ===
         self.chassis = GalaxeaR1LiteChassis(
-            robot_id=Config.CHASSIS_ROBOT_ID,
-            mode=Config.CHASSIS_MODE,
+            robot_id=robot_id, mode=mode,
         )
         self.get_logger().info(
-            f'Chassis SDK initialized (id={Config.CHASSIS_ROBOT_ID}, '
-            f'mode={Config.CHASSIS_MODE})')
+            f'Chassis SDK initialized (id={robot_id}, mode={mode})')
 
         # === 静态 TF ===
         self.static_tf_broadcaster = tf2_ros.StaticTransformBroadcaster(self)
@@ -57,7 +60,7 @@ class TopicBridge(Node):
 
         # === 激光雷达桥接 ===
         self.scan_sub = self.create_subscription(
-            LaserScan, Config.LASER_SCAN_TOPIC, self.scan_callback, 10)
+            LaserScan, laser_topic, self.scan_callback, 10)
         self.scan_pub = self.create_publisher(LaserScan, '/scan', 10)
 
         # === /cmd_vel → SDK drive()/spin() (带迟滞防抖) ===
@@ -78,7 +81,7 @@ class TopicBridge(Node):
         self.create_timer(0.02, self._poll_chassis_data)  # 50Hz
 
         self.get_logger().info('TopicBridge initialized')
-        self.get_logger().info(f'  Scan: {Config.LASER_SCAN_TOPIC} -> /scan')
+        self.get_logger().info(f'  Scan: {laser_topic} -> /scan')
         self.get_logger().info(f'  CmdVel: /cmd_vel -> chassis SDK')
         self.get_logger().info(f'  Odom: chassis SDK -> /odom (50Hz)')
         self.get_logger().info(f'  TF:   chassis SDK -> /tf (odom->base_link)')
@@ -100,14 +103,14 @@ class TopicBridge(Node):
         t.header.stamp = self.get_clock().now().to_msg()
         t.header.frame_id = self.base_frame
         t.child_frame_id = self.laser_frame
-        t.transform.translation.x = Config.LASER_X
-        t.transform.translation.y = Config.LASER_Y
-        t.transform.translation.z = Config.LASER_Z
+        t.transform.translation.x = LASER_X
+        t.transform.translation.y = LASER_Y
+        t.transform.translation.z = LASER_Z
         t.transform.rotation.w = 1.0
         self.static_tf_broadcaster.sendTransform(t)
         self.get_logger().info(
             f'  Static TF: {self.base_frame} -> {self.laser_frame} '
-            f'({Config.LASER_X}, {Config.LASER_Y}, {Config.LASER_Z})')
+            f'({LASER_X}, {LASER_Y}, {LASER_Z})')
 
     def now(self):
         return self.get_clock().now().to_msg()
@@ -253,9 +256,9 @@ class TopicBridge(Node):
             self._last_odom_log_time = now_sec
 
 
-def main(args=None):
-    rclpy.init(args=args)
-    node = TopicBridge()
+def main(robot_id, laser_topic, mode='sim'):
+    rclpy.init()
+    node = TopicBridge(robot_id=robot_id, laser_topic=laser_topic, mode=mode)
     try:
         rclpy.spin(node)
     except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
@@ -269,4 +272,9 @@ def main(args=None):
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description='Topic Bridge')
+    parser.add_argument('--robot-id', required=True, help='底盘 robot ID')
+    parser.add_argument('--laser-topic', required=True, help='rabo 激光雷达 topic')
+    parser.add_argument('--mode', default='sim', help='sim 或 real')
+    args = parser.parse_args()
+    main(robot_id=args.robot_id, laser_topic=args.laser_topic, mode=args.mode)
