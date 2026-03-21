@@ -17,7 +17,6 @@ import argparse
 import math
 import os
 import sys
-import threading as _threading
 import time as _time
 
 import rclpy
@@ -51,7 +50,6 @@ class TopicBridge(Node):
         self.chassis = GalaxeaR1LiteChassis(
             robot_id=robot_id, mode=mode,
         )
-        self._chassis_lock = _threading.Lock()
         self.get_logger().info(
             f'Chassis SDK initialized (id={robot_id}, mode={mode})')
 
@@ -80,7 +78,7 @@ class TopicBridge(Node):
         self.odom_pub = self.create_publisher(Odometry, '/odom', 10)
         self.tf_broadcaster = tf2_ros.TransformBroadcaster(self)
         self._last_odom_log_time = 0.0
-        self.create_timer(0.02, self._poll_chassis_data)  # 50Hz
+        self.create_timer(0.05, self._poll_chassis_data)  # 20Hz (降频让 cmd_vel 回调有时间执行)
 
         self.get_logger().info('TopicBridge initialized')
         self.get_logger().info(f'  Scan: {laser_topic} -> /scan')
@@ -133,44 +131,42 @@ class TopicBridge(Node):
             f'[CMD_VEL] linear_x={linear_x:.3f} angular_z={angular_z:.3f} '
             f'mode={self._cmd_vel_mode}')
 
-        with self._chassis_lock:
-            # 最小保持时间内不切换模式，只更新同模式速度
-            if now - self._mode_switch_time < self.MODE_HOLD_TIME:
-                if self._cmd_vel_mode == 'spin':
-                    self.chassis.spin(angular_z)
-                elif self._cmd_vel_mode == 'drive':
-                    self.chassis.drive(linear_x)
-                self.get_logger().debug(f'[CMD_VEL] hold mode={self._cmd_vel_mode}')
-                return
-
+        # 最小保持时间内不切换模式，只更新同模式速度
+        if now - self._mode_switch_time < self.MODE_HOLD_TIME:
             if self._cmd_vel_mode == 'spin':
-                if abs(angular_z) < self.SPIN_EXIT_THRESHOLD and abs(linear_x) > 0.01:
-                    self.chassis.drive(linear_x)
-                    self._cmd_vel_mode = 'drive'
-                    self._mode_switch_time = now
-                    self.get_logger().info(f'[CMD_VEL] spin->drive linear={linear_x:.3f}')
-                elif abs(angular_z) >= self.SPIN_EXIT_THRESHOLD:
-                    self.chassis.spin(angular_z)
-                else:
+                self.chassis.spin(angular_z)
+            elif self._cmd_vel_mode == 'drive':
+                self.chassis.drive(linear_x)
+            return
+
+        if self._cmd_vel_mode == 'spin':
+            if abs(angular_z) < self.SPIN_EXIT_THRESHOLD and abs(linear_x) > 0.01:
+                self.chassis.drive(linear_x)
+                self._cmd_vel_mode = 'drive'
+                self._mode_switch_time = now
+                self.get_logger().info(f'[CMD_VEL] spin->drive linear={linear_x:.3f}')
+            elif abs(angular_z) >= self.SPIN_EXIT_THRESHOLD:
+                self.chassis.spin(angular_z)
+            else:
+                self.chassis.stop()
+                self._cmd_vel_mode = 'stop'
+                self._mode_switch_time = now
+                self.get_logger().info('[CMD_VEL] spin->stop')
+        else:
+            if abs(angular_z) > self.SPIN_ENTER_THRESHOLD:
+                self.chassis.spin(angular_z)
+                self._cmd_vel_mode = 'spin'
+                self._mode_switch_time = now
+                self.get_logger().info(f'[CMD_VEL] ->spin angular={angular_z:.3f}')
+            elif abs(linear_x) > 0.01:
+                self.chassis.drive(linear_x)
+                self._cmd_vel_mode = 'drive'
+                self.get_logger().info(f'[CMD_VEL] ->drive linear={linear_x:.3f}')
+            else:
+                if self._cmd_vel_mode != 'stop':
                     self.chassis.stop()
                     self._cmd_vel_mode = 'stop'
-                    self._mode_switch_time = now
-                    self.get_logger().info('[CMD_VEL] spin->stop')
-            else:
-                if abs(angular_z) > self.SPIN_ENTER_THRESHOLD:
-                    self.chassis.spin(angular_z)
-                    self._cmd_vel_mode = 'spin'
-                    self._mode_switch_time = now
-                    self.get_logger().info(f'[CMD_VEL] ->spin angular={angular_z:.3f}')
-                elif abs(linear_x) > 0.01:
-                    self.chassis.drive(linear_x)
-                    self._cmd_vel_mode = 'drive'
-                    self.get_logger().info(f'[CMD_VEL] ->drive linear={linear_x:.3f}')
-                else:
-                    if self._cmd_vel_mode != 'stop':
-                        self.chassis.stop()
-                        self._cmd_vel_mode = 'stop'
-                        self.get_logger().info('[CMD_VEL] ->stop')
+                    self.get_logger().info('[CMD_VEL] ->stop')
 
     def _cmd_vel_direct_callback(self, msg: Twist):
         """直接控制底盘，无迟滞。微调阶段使用。"""
@@ -178,22 +174,20 @@ class TopicBridge(Node):
         angular_z = msg.angular.z
         linear_x = msg.linear.x
 
-        with self._chassis_lock:
-            if abs(angular_z) > 0.01:
-                self.chassis.spin(angular_z)
-                self._cmd_vel_mode = 'spin'
-            elif abs(linear_x) > 0.005:
-                self.chassis.drive(linear_x)
-                self._cmd_vel_mode = 'drive'
-            else:
-                self.chassis.stop()
-                self._cmd_vel_mode = 'stop'
+        if abs(angular_z) > 0.01:
+            self.chassis.spin(angular_z)
+            self._cmd_vel_mode = 'spin'
+        elif abs(linear_x) > 0.005:
+            self.chassis.drive(linear_x)
+            self._cmd_vel_mode = 'drive'
+        else:
+            self.chassis.stop()
+            self._cmd_vel_mode = 'stop'
 
     def _cmd_vel_watchdog(self):
         if _time.time() - self._last_cmd_time > 2.0 and self._cmd_vel_mode != 'stop':
             self.get_logger().warn('cmd_vel 超时，自动停止')
-            with self._chassis_lock:
-                self.chassis.stop()
+            self.chassis.stop()
             self._cmd_vel_mode = 'stop'
 
     def scan_callback(self, msg: LaserScan):
@@ -273,10 +267,7 @@ def main(robot_id, laser_topic, mode='sim'):
     rclpy.init()
     node = TopicBridge(robot_id=robot_id, laser_topic=laser_topic, mode=mode)
     try:
-        from rclpy.executors import MultiThreadedExecutor
-        executor = MultiThreadedExecutor(num_threads=4)
-        executor.add_node(node)
-        executor.spin()
+        rclpy.spin(node)
     except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
     finally:
