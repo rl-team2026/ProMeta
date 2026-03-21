@@ -129,6 +129,10 @@ class TopicBridge(Node):
         angular_z = msg.angular.z
         linear_x = msg.linear.x
 
+        self.get_logger().info(
+            f'[CMD_VEL] linear_x={linear_x:.3f} angular_z={angular_z:.3f} '
+            f'mode={self._cmd_vel_mode}')
+
         with self._chassis_lock:
             # 最小保持时间内不切换模式，只更新同模式速度
             if now - self._mode_switch_time < self.MODE_HOLD_TIME:
@@ -136,33 +140,37 @@ class TopicBridge(Node):
                     self.chassis.spin(angular_z)
                 elif self._cmd_vel_mode == 'drive':
                     self.chassis.drive(linear_x)
+                self.get_logger().debug(f'[CMD_VEL] hold mode={self._cmd_vel_mode}')
                 return
 
             if self._cmd_vel_mode == 'spin':
-                # spin 模式: 角速度低于退出阈值才切回 drive
                 if abs(angular_z) < self.SPIN_EXIT_THRESHOLD and abs(linear_x) > 0.01:
                     self.chassis.drive(linear_x)
                     self._cmd_vel_mode = 'drive'
                     self._mode_switch_time = now
+                    self.get_logger().info(f'[CMD_VEL] spin->drive linear={linear_x:.3f}')
                 elif abs(angular_z) >= self.SPIN_EXIT_THRESHOLD:
                     self.chassis.spin(angular_z)
                 else:
                     self.chassis.stop()
                     self._cmd_vel_mode = 'stop'
                     self._mode_switch_time = now
+                    self.get_logger().info('[CMD_VEL] spin->stop')
             else:
-                # drive/stop 模式: 角速度超过进入阈值才切到 spin
                 if abs(angular_z) > self.SPIN_ENTER_THRESHOLD:
                     self.chassis.spin(angular_z)
                     self._cmd_vel_mode = 'spin'
                     self._mode_switch_time = now
+                    self.get_logger().info(f'[CMD_VEL] ->spin angular={angular_z:.3f}')
                 elif abs(linear_x) > 0.01:
                     self.chassis.drive(linear_x)
                     self._cmd_vel_mode = 'drive'
+                    self.get_logger().info(f'[CMD_VEL] ->drive linear={linear_x:.3f}')
                 else:
                     if self._cmd_vel_mode != 'stop':
                         self.chassis.stop()
                         self._cmd_vel_mode = 'stop'
+                        self.get_logger().info('[CMD_VEL] ->stop')
 
     def _cmd_vel_direct_callback(self, msg: Twist):
         """直接控制底盘，无迟滞。微调阶段使用。"""
