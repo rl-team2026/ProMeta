@@ -80,8 +80,10 @@ def place_cup(use_left=True):
         torso.set_height(current_height)
         time.sleep(1.0)
 
-        # Step 5: 机械臂回到 home 位置
-        print(f'[5/5] {side}臂回到 home...')
+        # Step 5: 夹爪闭合，机械臂回到 home 位置
+        print(f'[5/5] 夹爪闭合，{side}臂回到 home...')
+        gripper.grasp()
+        time.sleep(0.5)
         arm.home()
         time.sleep(0.5)
 
