@@ -196,8 +196,7 @@ class TopicBridge(Node):
     def _poll_chassis_data(self):
         """定时从底盘 SDK 获取里程计，同时发布 /odom 和 odom→base_link TF。"""
         try:
-            with self._chassis_lock:
-                odom_data = self.chassis.get_odom_data()
+            odom_data = self.chassis.get_odom_data()
         except (TimeoutError, Exception) as e:
             if not hasattr(self, '_odom_warn_logged'):
                 self.get_logger().warn(f'等待 odom 数据: {e}')
