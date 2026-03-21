@@ -179,7 +179,7 @@ class TopicBridge(Node):
             self._cmd_vel_mode = 'stop'
 
     def _cmd_vel_watchdog(self):
-        if _time.time() - self._last_cmd_time > 2.0 and self._cmd_vel_mode != 'stop':
+        if _time.time() - self._last_cmd_time > 10.0 and self._cmd_vel_mode != 'stop':
             self.get_logger().warn('cmd_vel 超时，自动停止')
             self.chassis.stop()
             self._cmd_vel_mode = 'stop'
