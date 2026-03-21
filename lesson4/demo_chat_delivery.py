@@ -78,8 +78,13 @@ class CafeDeliveryBot:
         self._waiting_confirm = False
         self._pending_table = None
         self._done = threading.Event()
+        self._greeted = False
 
-        # 发送问候
+    def send_greeting(self):
+        """WebSocket 连接就绪后发送问候。"""
+        if self._greeted:
+            return
+        self._greeted = True
         greeting = '您好！请问您希望把咖啡送到几号桌呢？'
         self._send_reply(greeting)
         self.messages.append({"role": "assistant", "content": json.dumps(
@@ -169,9 +174,14 @@ def main():
         executor = SingleThreadedExecutor()
         executor.add_node(bot.rc)
 
-        # 在后台 spin，等待用户通过遥控器聊天
+        # 在后台 spin，等待 WebSocket 连接建立
         spin_thread = threading.Thread(target=executor.spin, daemon=True)
         spin_thread.start()
+
+        # 等待连接就绪后发送问候
+        import time
+        time.sleep(3)
+        bot.send_greeting()
 
         table = bot.wait_for_result(timeout=120)
         if table is None:
