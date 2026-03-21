@@ -209,7 +209,7 @@ class Navigator:
         print('[Navigator] 关闭中...')
         time.sleep(1)
         if self._node:
-        self._node.stop()
+            self._node.stop()
             self._node.destroy_node()
             self._node = None
         self._cleanup_procs()
