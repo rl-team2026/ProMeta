@@ -44,7 +44,7 @@ controller_server:
       lookahead_time: 1.5
       use_rotate_to_heading: true
       rotate_to_heading_min_angle: 0.5
-      rotate_to_heading_angular_vel: 0.4
+      rotate_to_heading_angular_vel: 0.2
       max_angular_accel: 3.2
       use_regulated_linear_velocity_scaling: true
       regulated_linear_scaling_min_radius: 0.4
@@ -154,7 +154,7 @@ behavior_server:
     robot_base_frame: base_link
     transform_tolerance: 0.5
     simulate_ahead_time: 2.0
-    max_rotational_vel: 0.3
+    max_rotational_vel: 0.1
     min_rotational_vel: 0.1
     rotational_acc_lim: 1.0
 
