@@ -61,7 +61,7 @@ def place_cup(use_left=True):
         # Step 1: 机械臂伸出到放置位置
         joints = LEFT_PLACE_JOINTS if use_left else RIGHT_PLACE_JOINTS
         print(f'[1/5] {side}臂伸出到放置位置...')
-        arm.move_to(*joints)
+        arm.move_joints(joints)
         time.sleep(1.0)
 
         # Step 2: 躯干下降，将杯子放到桌面
