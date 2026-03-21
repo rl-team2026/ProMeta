@@ -137,7 +137,7 @@ class TopicBridge(Node):
 
         if self._cmd_vel_mode == 'spin':
             # spin 模式: 角速度低于退出阈值才切回 drive
-            if abs(angular_z) < self.SPIN_EXIT_THRESHOLD and abs(linear_x) > Config.LINEAR_MIN_THRESHOLD:
+            if abs(angular_z) < self.SPIN_EXIT_THRESHOLD and abs(linear_x) > 0.01:
                 self.chassis.drive(linear_x)
                 self._cmd_vel_mode = 'drive'
                 self._mode_switch_time = now
@@ -153,7 +153,7 @@ class TopicBridge(Node):
                 self.chassis.spin(angular_z)
                 self._cmd_vel_mode = 'spin'
                 self._mode_switch_time = now
-            elif abs(linear_x) > Config.LINEAR_MIN_THRESHOLD:
+            elif abs(linear_x) > 0.01:
                 self.chassis.drive(linear_x)
                 self._cmd_vel_mode = 'drive'
             else:
