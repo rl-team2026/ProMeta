@@ -35,7 +35,7 @@ from serve import Serve
 
 # ─── 目标位置 ───
 BAR_POS = (2.55, -3.0, math.radians(0))        # 吧台取杯
-TABLE_POS = (-0.48, -5.8, math.radians(180))    # 顾客桌
+TABLE_POS = (-0.48, -5.8, math.radians(0))    # 顾客桌
 HOME_POS = (5.0, -7.0, math.radians(180))       # 待命位置
 
 MAP_PATH = os.path.join(ROOT_DIR, 'lesson0', 'maps', 'map.yaml')
