@@ -72,7 +72,7 @@ def place_cup(use_left=True):
 
         # Step 3: 夹爪张开，释放杯子
         print(f'[3/5] 夹爪张开，释放杯子...')
-        gripper.set_position(1.0)
+        gripper.grasp()
         time.sleep(0.5)
 
         # Step 4: 躯干回到原始高度
