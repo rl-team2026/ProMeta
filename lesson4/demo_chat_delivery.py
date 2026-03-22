@@ -293,6 +293,7 @@ def main():
 
     try:
         # 1. 先启动聊天机器人（快速，让用户立刻开始交互）
+        rclpy.init()
         bot = CafeDeliveryBot(nav=None, serve=None, points=points)
 
         executor = SingleThreadedExecutor()
