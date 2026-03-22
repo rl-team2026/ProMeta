@@ -10,8 +10,11 @@ calibrate_from_data.py
 
 用法:
     python calibrate_from_data.py
+    python calibrate_from_data.py --data-dir ../create_positon_img_data/data_xxx
+    python calibrate_from_data.py --data-dir ../create_positon_img_data/data_xxx --output stereo_calib_ice.yaml
 """
 
+import argparse
 import csv
 import os
 import sys
@@ -21,12 +24,10 @@ import numpy as np
 from scipy.optimize import least_squares
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(
+_DEFAULT_DATA_DIR = os.path.join(
     SCRIPT_DIR, '..', 'create_positon_img_data', 'data_1773569844.4680681'
 )
-CSV_PATH = os.path.join(DATA_DIR, 'mapping.csv')
 CONFIG_DIR = os.path.join(SCRIPT_DIR, 'config')
-CALIB_PATH = os.path.join(CONFIG_DIR, 'stereo_calib.yaml')
 
 
 def detect_cup_center(img):
@@ -74,17 +75,17 @@ def detect_cup_center(img):
     return (cx, cy, bw, bh)
 
 
-def load_data():
+def load_data(data_dir, csv_path):
     """加载所有数据并检测杯子像素坐标"""
-    with open(CSV_PATH, 'r') as f:
+    with open(csv_path, 'r') as f:
         rows = list(csv.DictReader(f))
 
     results = []
     for i, row in enumerate(rows):
         left_name = os.path.basename(row['left_image'])
         right_name = os.path.basename(row['right_image'])
-        left_path = os.path.join(DATA_DIR, left_name)
-        right_path = os.path.join(DATA_DIR, right_name)
+        left_path = os.path.join(data_dir, left_name)
+        right_path = os.path.join(data_dir, right_name)
 
         if not os.path.exists(left_path) or not os.path.exists(right_path):
             continue
@@ -326,11 +327,11 @@ def calibrate(data):
     }
 
 
-def save_calibration(calib):
+def save_calibration(calib, calib_path):
     """保存标定结果为 YAML"""
-    os.makedirs(CONFIG_DIR, exist_ok=True)
+    os.makedirs(os.path.dirname(calib_path), exist_ok=True)
 
-    fs = cv2.FileStorage(CALIB_PATH, cv2.FILE_STORAGE_WRITE)
+    fs = cv2.FileStorage(calib_path, cv2.FILE_STORAGE_WRITE)
     fs.write('camera_matrix_left', calib['K_left'])
     fs.write('camera_matrix_right', calib['K_right'])
     fs.write('R', calib['R'])
@@ -348,14 +349,31 @@ def save_calibration(calib):
         fs.write('cup_width', calib['cup_width'])
         fs.write('cup_height', calib['cup_height'])
     fs.release()
-    print(f'\n标定结果已保存: {CALIB_PATH}')
+    print(f'\n标定结果已保存: {calib_path}')
 
 
 def main():
+    parser = argparse.ArgumentParser(description='从数据回归相机参数')
+    parser.add_argument('--data-dir', type=str, default=_DEFAULT_DATA_DIR,
+                        help='数据目录路径（包含 mapping.csv 和图片）')
+    parser.add_argument('--output', type=str, default='stereo_calib.yaml',
+                        help='输出标定文件名（保存到 config/ 目录下）')
+    args = parser.parse_args()
+
+    data_dir = os.path.abspath(args.data_dir)
+    csv_path = os.path.join(data_dir, 'mapping.csv')
+    calib_path = os.path.join(CONFIG_DIR, args.output)
+
+    if not os.path.exists(csv_path):
+        print(f'错误: 找不到 {csv_path}')
+        sys.exit(1)
+
     print('=== 从数据回归相机参数 ===\n')
+    print(f'数据目录: {data_dir}')
+    print(f'输出文件: {calib_path}\n')
 
     print('步骤 1: 加载数据并检测杯子像素坐标...')
-    data = load_data()
+    data = load_data(data_dir, csv_path)
 
     if len(data) < 10:
         print(f'错误: 有效数据不足 ({len(data)} 组)，至少需要 10 组')
@@ -365,7 +383,7 @@ def main():
     calib = calibrate(data)
 
     print(f'\n步骤 3: 保存标定结果...')
-    save_calibration(calib)
+    save_calibration(calib, calib_path)
 
     print('\n完成！')
 

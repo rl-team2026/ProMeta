@@ -5,8 +5,10 @@ prepare_data.py
 
 用法:
     python prepare_data.py
+    python prepare_data.py --data-dir ../create_positon_img_data/data_xxx
 """
 
+import argparse
 import csv
 import os
 import random
@@ -18,10 +20,9 @@ import yaml
 # ------------------------------------------------------------------ #
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(
-    SCRIPT_DIR, '..', 'create_positon_img_data', 'data_1773569844.4680681'
+_DEFAULT_DATA_DIR = os.path.join(
+    SCRIPT_DIR, '..', 'create_positon_img_data', 'data_1774197614.6753004'
 )
-CSV_PATH = os.path.join(DATA_DIR, 'mapping.csv')
 
 DATASET_DIR = os.path.join(SCRIPT_DIR, 'dataset')
 TRAIN_IMG_DIR = os.path.join(DATASET_DIR, 'images', 'train')
@@ -34,14 +35,27 @@ TRAIN_COUNT = 40
 SEED = 42
 
 
-def load_csv():
-    with open(CSV_PATH, 'r') as f:
+def load_csv(csv_path):
+    with open(csv_path, 'r') as f:
         reader = csv.DictReader(f)
         return list(reader)
 
 
 def main():
-    rows = load_csv()
+    parser = argparse.ArgumentParser(description='准备 YOLO 训练数据集')
+    parser.add_argument('--data-dir', type=str, default=_DEFAULT_DATA_DIR,
+                        help='数据目录路径（包含 mapping.csv 和图片）')
+    args = parser.parse_args()
+
+    data_dir = os.path.abspath(args.data_dir)
+    csv_path = os.path.join(data_dir, 'mapping.csv')
+
+    if not os.path.exists(csv_path):
+        print(f'错误: 找不到 {csv_path}')
+        return
+
+    print(f'数据目录: {data_dir}')
+    rows = load_csv(csv_path)
     print(f'共 {len(rows)} 条记录')
 
     random.seed(SEED)
@@ -51,7 +65,9 @@ def main():
     train_rows = sampled[:TRAIN_COUNT]
     val_rows = sampled[TRAIN_COUNT:]
 
-    # 创建目录
+    # 清空旧数据集并创建目录
+    if os.path.exists(DATASET_DIR):
+        shutil.rmtree(DATASET_DIR)
     for d in [TRAIN_IMG_DIR, VAL_IMG_DIR, TRAIN_LBL_DIR, VAL_LBL_DIR]:
         os.makedirs(d, exist_ok=True)
 
@@ -64,7 +80,7 @@ def main():
         for row in rows_split:
             # left_image 格式: "data/left_00000_xxx.png"
             left_basename = os.path.basename(row['left_image'])
-            src = os.path.join(DATA_DIR, left_basename)
+            src = os.path.join(data_dir, left_basename)
             dst = os.path.join(img_dir, left_basename)
             if os.path.exists(src):
                 shutil.copy2(src, dst)
