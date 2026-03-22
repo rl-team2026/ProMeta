@@ -130,6 +130,8 @@ class CafeDeliveryBot:
         self._pending_table = None
         self._done = threading.Event()
         self._greeted = False
+        self._phase = 'ordering'  # ordering → preparing → delivering → done
+        self._idle_timer = None
 
     def send_greeting(self):
         if self._greeted:
@@ -139,10 +141,62 @@ class CafeDeliveryBot:
         self._send_reply(greeting)
         self.messages.append({"role": "assistant", "content": json.dumps(
             {"table": None, "reply": greeting}, ensure_ascii=False)})
+        self._start_idle_timer()
+
+    # -------------------------------------------------------------- #
+    #  30 秒闲聊定时器
+    # -------------------------------------------------------------- #
+
+    _IDLE_PROMPTS = {
+        'ordering': (
+            "用户已经 30 秒没说话了，作为咖啡厅服务员，"
+            "请主动说一句轻松有趣的话活跃气氛，同时顺便提醒用户告诉你要送到几号桌。"
+            "直接输出你要说的话，不要 JSON。"
+        ),
+        'preparing': (
+            "用户已确认了桌号，系统正在准备中，用户在等待。"
+            "请主动说一句关于咖啡文化的有趣话题陪用户聊天，"
+            "比如咖啡豆产地、烘焙工艺、咖啡厅的特色等，让用户耐心等待。"
+            "每次说不同的内容。直接输出你要说的话，不要 JSON。"
+        ),
+        'delivering': (
+            "你正在为顾客配送咖啡，顾客在等待中。"
+            "请主动说一句轻松有趣的话陪顾客聊天，"
+            "主题围绕咖啡文化、咖啡豆产地、咖啡厅主理人对优质咖啡的品位、"
+            "或者今日推荐饮品等。每次说不同的内容，不要重复。"
+            "直接输出你要说的话，不要 JSON。"
+        ),
+    }
+
+    def _start_idle_timer(self):
+        """启动/重置 30 秒闲聊定时器。"""
+        self._stop_idle_timer()
+        if self._phase == 'done':
+            return
+        self._idle_timer = threading.Timer(30.0, self._idle_chat)
+        self._idle_timer.daemon = True
+        self._idle_timer.start()
+
+    def _stop_idle_timer(self):
+        if self._idle_timer:
+            self._idle_timer.cancel()
+            self._idle_timer = None
+
+    def _idle_chat(self):
+        """30 秒无消息，根据当前阶段主动闲聊。"""
+        if self._phase == 'done':
+            return
+        prompt = self._IDLE_PROMPTS.get(self._phase)
+        if prompt:
+            response = self.llm.chat(
+                [{"role": "user", "content": prompt}])
+            self._send_reply(response.strip())
+        self._start_idle_timer()
 
     def _send_reply(self, text):
         self.rc.send(CHAT_WIDGET_ID, text)
         print(f'机器人: {text}')
+        self._start_idle_timer()
 
     def _on_remote_data(self, data):
         chat_data = data.get(CHAT_WIDGET_ID)
@@ -153,6 +207,7 @@ class CafeDeliveryBot:
             return
 
         print(f'用户: {user_input}')
+        self._start_idle_timer()
 
         if self._waiting_confirm:
             self._handle_confirm(user_input)
@@ -199,6 +254,7 @@ class CafeDeliveryBot:
             self._pending_table = None
         else:
             self.confirmed_table = self._pending_table
+            self._phase = 'preparing'
             self._send_reply(f'收到！马上为您将咖啡送到 {self._pending_table} 号桌！')
             self._done.set()
 
@@ -208,6 +264,7 @@ class CafeDeliveryBot:
 
     def deliver(self):
         """执行完整配送流程。"""
+        self._phase = 'delivering'
         table_key = f'table{self.confirmed_table}'
         bar_pos = self.points['bar']
         table_pos = self.points[table_key]
@@ -221,6 +278,7 @@ class CafeDeliveryBot:
         self.nav.nav_to(*bar_pos)
 
         # 2. 抓取杯子
+        self._send_reply('到达吧台，正在取咖啡...')
         print('[Step 2] 抓取杯子')
         self.serve.take_cup()
         time.sleep(1)
@@ -231,6 +289,7 @@ class CafeDeliveryBot:
         self.nav.nav_to(*table_pos)
 
         # 4. 放下杯子
+        self._send_reply(f'到达 {self.confirmed_table} 号桌，正在放下咖啡...')
         print('[Step 4] 放下杯子')
         self.serve.place_cup()
         time.sleep(1)
@@ -241,7 +300,9 @@ class CafeDeliveryBot:
         if start_pose[0] is not None:
             self.nav.nav_to(*start_pose)
 
-        self._send_reply(f'服务完成！祝您用餐愉快！')
+        self._phase = 'done'
+        self._stop_idle_timer()
+        self._send_reply('服务完成！祝您用餐愉快！')
         print('\n[OK] 配送完成!')
 
 
