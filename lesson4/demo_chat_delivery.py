@@ -256,7 +256,26 @@ def main():
     bot = None
 
     try:
-        # 初始化导航
+        # 1. 先启动聊天机器人（快速，让用户立刻开始交互）
+        bot = CafeDeliveryBot(nav=None, serve=None, points=points)
+
+        executor = SingleThreadedExecutor()
+        executor.add_node(bot.rc)
+        spin_thread = threading.Thread(target=executor.spin, daemon=True)
+        spin_thread.start()
+
+        time.sleep(3)
+        bot.send_greeting()
+
+        # 2. 等待用户确认桌号
+        table = bot.wait_for_table()
+        if table is None:
+            print('\n超时，未收到确认。')
+            return
+
+        # 3. 确认桌号后，初始化导航和抓取（用户等待期间启动）
+        bot._send_reply('收到，正在准备出发，请稍候...')
+
         nav = Navigator(
             robot_id=Config.CHASSIS_ROBOT_ID,
             laser_topic=Config.LASER_SCAN_TOPIC,
@@ -264,7 +283,6 @@ def main():
             mode=Config.CHASSIS_MODE,
         )
 
-        # 初始化抓取/放置
         serve = Serve(
             torso_id=Config.TORSO_ID,
             left_arm_id=Config.LEFT_ARM_ID,
@@ -276,25 +294,10 @@ def main():
             mode='sim',
         )
 
-        # 初始化聊天机器人
-        bot = CafeDeliveryBot(nav=nav, serve=serve, points=points)
+        bot.nav = nav
+        bot.serve = serve
 
-        executor = SingleThreadedExecutor()
-        executor.add_node(bot.rc)
-        spin_thread = threading.Thread(target=executor.spin, daemon=True)
-        spin_thread.start()
-
-        # 等待连接后发问候
-        time.sleep(3)
-        bot.send_greeting()
-
-        # 等待用户确认桌号
-        table = bot.wait_for_table()
-        if table is None:
-            print('\n超时，未收到确认。')
-            return
-
-        # 执行配送
+        # 4. 执行配送
         bot.deliver()
 
     except KeyboardInterrupt:
