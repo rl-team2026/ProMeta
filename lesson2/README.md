@@ -458,6 +458,12 @@ python demo_ros2.py
 lesson2/
 ├── README.md                          # 本教程
 │
+├── demo/                              # 快速体验：离线识别测试
+│   ├── run.py                         #   加载图片 → 检测 → 输出 3D 坐标
+│   └── img/
+│       ├── left.png                   #   左目示例图片
+│       └── right.png                  #   右目示例图片
+│
 ├── create_positon_img_data/           # Step 1: 数据采集
 │   ├── run.py                         #   ROS2 + rabo 数据采集脚本
 │   └── data_xxx/                      #   采集的数据（图片 + CSV）
@@ -510,9 +516,39 @@ pip install ultralytics scipy
 sudo apt install ros-jazzy-cv-bridge ros-jazzy-tf2-ros
 ```
 
-### 快速开始
+### 快速体验
 
-如果你已经有了训练好的模型和标定文件（`cup_detector/config/` 下），可以直接使用：
+不需要仿真环境，直接用自带的示例图片体验识别效果：
+
+```bash
+cd lesson2/demo
+python3 run.py
+```
+
+输出示例：
+
+```
+左目图像: .../img/left.png  (480×360)
+右目图像: .../img/right.png  (480×360)
+
+==================================================
+  检测结果
+==================================================
+  世界坐标:   x=0.9788  y=-0.1356  z=0.9846  (米)
+  相机坐标:   x=0.1638  y=0.4407  z=1.1021  (米)
+  左目像素:   u=310.2  v=182.8
+  右目像素:   u=282.2  v=182.8
+  视差:       28.1 px
+  置信度:     0.42
+  耗时:       22.5 ms
+==================================================
+```
+
+你也可以替换 `demo/img/` 下的图片为自己的左右相机拍摄的图片来测试。
+
+### 编程使用
+
+如果你已经有了训练好的模型和标定文件（`cup_detector/config/` 下），可以直接在代码中调用：
 
 ```python
 from cup_detector import CupDetector
