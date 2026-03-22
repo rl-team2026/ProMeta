@@ -183,7 +183,7 @@ def main():
         time.sleep(3)
         bot.send_greeting()
 
-        table = bot.wait_for_result(timeout=120)
+        table = bot.wait_for_result(timeout=1800)
         if table is None:
             print('\n超时，未收到确认。')
 
