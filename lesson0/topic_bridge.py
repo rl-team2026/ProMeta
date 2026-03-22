@@ -58,12 +58,10 @@ class TopicBridge(Node):
         self._publish_laser_static_tf()
         self._publish_map_odom_static_tf()
 
-        # === 激光雷达桥接 + 前方障碍物安全检测 ===
+        # === 激光雷达桥接 ===
         self.scan_sub = self.create_subscription(
             LaserScan, laser_topic, self.scan_callback, 10)
         self.scan_pub = self.create_publisher(LaserScan, '/scan', 10)
-        self._front_clear = True  # 前方是否安全
-        self.SAFETY_DIST = 0.50   # 安全距离(m)，前方障碍物距机器人中心
 
         # === /cmd_vel → SDK drive()/spin() (带迟滞防抖) ===
         self._cmd_vel_mode = 'stop'
@@ -132,16 +130,6 @@ class TopicBridge(Node):
         angular_z = msg.angular.z
         linear_x = msg.linear.x
 
-        # 前方有障碍物时，禁止前进，只允许转向和停车
-        if not self._front_clear and linear_x > 0:
-            linear_x = 0.0
-            if abs(angular_z) <= 0.01:
-                # 既不转也不能前进，停车
-                if self._cmd_vel_mode != 'stop':
-                    self.chassis.stop()
-                    self._cmd_vel_mode = 'stop'
-                return
-
         # 最小保持时间内不切换模式，只更新同模式速度
         if now - self._mode_switch_time < self.MODE_HOLD_TIME:
             if self._cmd_vel_mode == 'spin':
@@ -200,28 +188,6 @@ class TopicBridge(Node):
         msg.header.stamp = self.now()
         msg.header.frame_id = self.laser_frame
         self.scan_pub.publish(msg)
-
-        # 安全检测：检查前方扇区是否有障碍物太近
-        import numpy as np
-        ranges = np.array(msg.ranges)
-        n = len(ranges)
-        if n == 0:
-            return
-        # 前方 ±30° 扇区
-        front_width = int(n * 30 / 180)  # 激光 180° 覆盖
-        center = n // 2
-        front_ranges = ranges[max(0, center - front_width):min(n, center + front_width)]
-        # 过滤无效值
-        valid = front_ranges[(front_ranges > msg.range_min) & (front_ranges < msg.range_max)]
-        if len(valid) > 0:
-            min_dist = float(np.min(valid))
-            was_clear = self._front_clear
-            self._front_clear = min_dist > self.SAFETY_DIST
-            if was_clear and not self._front_clear:
-                self.get_logger().warn(
-                    f'前方障碍物! 距离={min_dist:.2f}m < {self.SAFETY_DIST}m，禁止前进')
-            elif not was_clear and self._front_clear:
-                self.get_logger().info('前方安全，恢复前进')
 
     def _odom_loop(self):
         """独立线程：循环获取 odom 并发布，不阻塞 executor。"""
