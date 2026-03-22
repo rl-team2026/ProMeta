@@ -130,8 +130,6 @@ class CafeDeliveryBot:
         self._pending_table = None
         self._done = threading.Event()
         self._greeted = False
-        self._last_msg_time = time.time()
-        self._idle_timer = None
 
     def send_greeting(self):
         if self._greeted:
@@ -141,41 +139,8 @@ class CafeDeliveryBot:
         self._send_reply(greeting)
         self.messages.append({"role": "assistant", "content": json.dumps(
             {"table": None, "reply": greeting}, ensure_ascii=False)})
-        self._start_idle_timer()
-
-    def _start_idle_timer(self):
-        """启动/重置 30 秒闲聊定时器。"""
-        if self._idle_timer:
-            self._idle_timer.cancel()
-        self._idle_timer = threading.Timer(30.0, self._idle_chat)
-        self._idle_timer.daemon = True
-        self._idle_timer.start()
-
-    def _idle_chat(self):
-        """30 秒无消息，主动闲聊。"""
-        if self._done.is_set():
-            # 已确认桌号，配送中，聊咖啡文化
-            response = self.llm.chat(
-                [{"role": "user", "content":
-                  "你正在为顾客配送咖啡，顾客在等待中。"
-                  "请主动说一句轻松有趣的话陪顾客聊天，"
-                  "主题围绕咖啡文化、咖啡豆产地、咖啡厅主理人对优质咖啡的品位、"
-                  "或者今日推荐饮品等。每次说不同的内容，不要重复。"
-                  "直接输出你要说的话，不要 JSON。"}]
-            )
-        else:
-            # 还没确认桌号，提醒用户
-            response = self.llm.chat(
-                [{"role": "user", "content":
-                  "用户已经 30 秒没说话了，作为咖啡厅服务员，"
-                  "请主动说一句轻松有趣的话活跃气氛，同时顺便提醒用户告诉你要送到几号桌。"
-                  "直接输出你要说的话，不要 JSON。"}]
-            )
-        self._send_reply(response.strip())
-        self._start_idle_timer()
 
     def _send_reply(self, text):
-        self._last_msg_time = time.time()
         self.rc.send(CHAT_WIDGET_ID, text)
         print(f'机器人: {text}')
 
@@ -188,7 +153,6 @@ class CafeDeliveryBot:
             return
 
         print(f'用户: {user_input}')
-        self._start_idle_timer()
 
         if self._waiting_confirm:
             self._handle_confirm(user_input)
