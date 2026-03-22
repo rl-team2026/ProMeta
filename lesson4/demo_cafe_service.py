@@ -64,6 +64,7 @@ def main():
             left_cam_topic=Config.LEFT_CAM_TOPIC,
             right_cam_topic=Config.RIGHT_CAM_TOPIC,
             mode='sim',
+            cup_type='ice',
         )
 
         # Step 1: 导航到吧台

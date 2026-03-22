@@ -120,6 +120,7 @@ class Serve:
         left_cam_topic: str,
         right_cam_topic: str,
         mode: str = 'sim',
+        cup_type: str = None,
     ):
         self._torso_id = torso_id
         self._left_arm_id = left_arm_id
@@ -129,7 +130,7 @@ class Serve:
         self._mode = mode
 
         # 视觉检测器
-        self._detector = CupDetector()
+        self._detector = CupDetector(cup_type=cup_type)
 
         # ROS2 节点 + 相机订阅
         self._node = Node('serve_node')
