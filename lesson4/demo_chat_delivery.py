@@ -130,6 +130,8 @@ class CafeDeliveryBot:
         self._pending_table = None
         self._done = threading.Event()
         self._greeted = False
+        self._last_msg_time = time.time()
+        self._idle_timer = None
 
     def send_greeting(self):
         if self._greeted:
@@ -139,8 +141,33 @@ class CafeDeliveryBot:
         self._send_reply(greeting)
         self.messages.append({"role": "assistant", "content": json.dumps(
             {"table": None, "reply": greeting}, ensure_ascii=False)})
+        self._start_idle_timer()
+
+    def _start_idle_timer(self):
+        """启动/重置 30 秒闲聊定时器。"""
+        if self._idle_timer:
+            self._idle_timer.cancel()
+        if self._done.is_set():
+            return
+        self._idle_timer = threading.Timer(30.0, self._idle_chat)
+        self._idle_timer.daemon = True
+        self._idle_timer.start()
+
+    def _idle_chat(self):
+        """30 秒无消息，主动闲聊。"""
+        if self._done.is_set():
+            return
+        response = self.llm.chat(
+            [{"role": "user", "content":
+              "用户已经 30 秒没说话了，作为咖啡厅服务员，"
+              "请主动说一句轻松有趣的话活跃气氛，同时顺便提醒用户告诉你要送到几号桌。"
+              "直接输出你要说的话，不要 JSON。"}]
+        )
+        self._send_reply(response.strip())
+        self._start_idle_timer()
 
     def _send_reply(self, text):
+        self._last_msg_time = time.time()
         self.rc.send(CHAT_WIDGET_ID, text)
         print(f'机器人: {text}')
 
@@ -153,6 +180,7 @@ class CafeDeliveryBot:
             return
 
         print(f'用户: {user_input}')
+        self._start_idle_timer()
 
         if self._waiting_confirm:
             self._handle_confirm(user_input)
@@ -234,12 +262,12 @@ class CafeDeliveryBot:
         time.sleep(1)
 
         # 5. 返回起始位置
-        self._send_reply(f'咖啡已送到 {self.confirmed_table} 号桌，正在返回...')
+        self._send_reply(f'咖啡已送到 {self.confirmed_table} 号桌，请慢用～')
         print('[Step 5] 返回起始位置')
         if start_pose[0] is not None:
             self.nav.nav_to(*start_pose)
 
-        self._send_reply(f'配送完成！咖啡已放在 {self.confirmed_table} 号桌，请慢用～')
+        self._send_reply(f'服务完成！祝您用餐愉快！')
         print('\n[OK] 配送完成!')
 
 
