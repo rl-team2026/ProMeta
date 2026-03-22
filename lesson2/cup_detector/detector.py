@@ -23,7 +23,7 @@ import numpy as np
 import onnxruntime as ort
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
-_DEFAULT_ONNX = os.path.join(_DIR, 'config', 'cup_yolov8n.onnx')
+_DEFAULT_ONNX = os.path.join(_DIR, 'config', 'coffe_cup_hot.onnx')
 _DEFAULT_CALIB = os.path.join(_DIR, 'config', 'stereo_calib.yaml')
 
 
