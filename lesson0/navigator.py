@@ -136,9 +136,10 @@ class Navigator:
         if tb_proc.poll() is not None:
             raise RuntimeError('topic_bridge 启动失败，请检查仿真环境')
 
-        # 3. 初始化 ROS2
-        rclpy.init()
-        self._rclpy_inited = True
+        # 3. 初始化 ROS2（如果外部已调用则跳过）
+        if not rclpy.ok():
+            rclpy.init()
+            self._rclpy_inited = True
 
         # 4. 启动 Nav2 节点
         print('[Navigator] 启动 Nav2 节点...')
