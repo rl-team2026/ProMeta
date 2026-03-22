@@ -14,6 +14,7 @@ train.py
 
 import argparse
 import os
+import time
 
 from ultralytics import YOLO
 
@@ -71,7 +72,8 @@ def main():
         onnx_path = best_model.export(format='onnx', imgsz=args.imgsz)
         # 复制到 config 目录
         import shutil
-        dst = os.path.join(CONFIG_DIR, 'cup_yolov8n.onnx')
+        model_name = f'y{int(time.time() * 1000)}.onnx'
+        dst = os.path.join(CONFIG_DIR, model_name)
         shutil.copy2(onnx_path, dst)
         print(f'\nONNX 模型已导出: {dst}')
     else:
