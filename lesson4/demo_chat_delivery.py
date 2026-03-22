@@ -1,12 +1,14 @@
 """
 demo_chat_delivery.py
-咖啡送餐聊天机器人 demo（通过 RemoteControl 遥控器交互）。
+咖啡送餐聊天机器人 — 聊天确认桌号 + 完整配送流程。
 
 流程:
-    1. 机器人通过遥控器聊天控件主动询问用户希望把咖啡送到几号桌
-    2. 用户通过聊天控件回答（如"靠窗那桌"、"3号"等）
-    3. 机器人通过 LLM 提取桌号，向用户确认
-    4. 用户确认后输出最终桌号
+    1. 通过遥控器聊天控件询问用户送到几号桌
+    2. LLM 提取桌号，用户确认
+    3. 导航到吧台 → 抓取杯子
+    4. 导航到目标桌 → 放下杯子
+    5. 导航回起始位置
+    6. 通知用户配送完成
 
 控件配置:
     remote_id: ccc183c575fbcb30978bd2972a8640c53
@@ -19,33 +21,74 @@ demo_chat_delivery.py
 import sys
 import os
 import json
+import math
+import time
 import threading
 
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from config import Config  # noqa: F401
+# 项目根目录
+ROOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+sys.path.insert(0, ROOT_DIR)
+from config import Config
+
+# 导航能力 (lesson0)
+sys.path.insert(0, os.path.join(ROOT_DIR, 'lesson0'))
+from navigator import Navigator
+
+# 抓取/放置能力 (lesson3)
+sys.path.insert(0, os.path.join(ROOT_DIR, 'lesson3'))
+from serve import Serve
 
 from rabo_dev_kit import Chat, RemoteControl
 
 # ─── 配置 ───
 REMOTE_ID = 'ccc183c575fbcb30978bd2972a8640c53'
 CHAT_WIDGET_ID = 'd99ab52359014b409d1ef5394d126b29'
+POINTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'points.txt')
+MAP_PATH = os.path.join(ROOT_DIR, 'lesson0', 'maps', 'map.yaml')
+
+SESSION_ID = 'cafe_delivery_001'
+
+
+# ------------------------------------------------------------------ #
+#  加载位置点
+# ------------------------------------------------------------------ #
+
+def load_points(path):
+    """解析 points.txt，返回 {name: (x, y, yaw_rad)}。"""
+    points = {}
+    with open(path, 'r') as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            name, coords = line.split(':')
+            x, y, yaw_deg = coords.split(',')
+            points[name.strip()] = (
+                float(x), float(y), math.radians(float(yaw_deg))
+            )
+    return points
+
+
+# ------------------------------------------------------------------ #
+#  LLM 工具
+# ------------------------------------------------------------------ #
 
 SYSTEM_PROMPT = """\
 你是一个咖啡厅服务机器人的对话助手。你的任务是从用户的回答中提取他们想要送咖啡到的桌号。
 
+咖啡厅有 6 张桌子，编号 1 到 6。
+
 规则:
 - 用户的回答可能非常口语化、模糊或个性化，比如"老地方"、"靠窗第二桌"、"上次那个位置"等
-- 你需要尽力从用户的话中提取出一个明确的桌号（数字）
+- 你需要尽力从用户的话中提取出一个明确的桌号（1-6 的数字）
 - 如果你能确定桌号，请用 JSON 格式回复: {"table": 桌号数字, "reply": "你的回复文本"}
 - 如果你无法确定桌号，请用 JSON 格式回复: {"table": null, "reply": "你的追问文本"}
 - reply 中的文本要自然友好，像真人服务员一样
 - 只输出 JSON，不要输出其他内容
 """
-
-SESSION_ID = 'cafe_delivery_001'
 
 
 def parse_llm_response(response: str) -> dict:
@@ -64,10 +107,18 @@ def parse_llm_response(response: str) -> dict:
         return {"table": None, "reply": response}
 
 
-class CafeDeliveryBot:
-    """咖啡送餐聊天机器人，通过 RemoteControl 聊天控件交互。"""
+# ------------------------------------------------------------------ #
+#  聊天机器人
+# ------------------------------------------------------------------ #
 
-    def __init__(self):
+class CafeDeliveryBot:
+    """咖啡送餐聊天机器人。"""
+
+    def __init__(self, nav, serve, points):
+        self.nav = nav
+        self.serve = serve
+        self.points = points
+
         self.llm = Chat(system_prompt=SYSTEM_PROMPT)
         self.rc = RemoteControl(
             remote_id=REMOTE_ID,
@@ -81,22 +132,19 @@ class CafeDeliveryBot:
         self._greeted = False
 
     def send_greeting(self):
-        """WebSocket 连接就绪后发送问候。"""
         if self._greeted:
             return
         self._greeted = True
-        greeting = '您好！请问您希望把咖啡送到几号桌呢？'
+        greeting = '您好！请问您希望把咖啡送到几号桌呢？（1-6号桌）'
         self._send_reply(greeting)
         self.messages.append({"role": "assistant", "content": json.dumps(
             {"table": None, "reply": greeting}, ensure_ascii=False)})
 
     def _send_reply(self, text):
-        """向聊天控件发送机器人回复。"""
         self.rc.send(CHAT_WIDGET_ID, text)
         print(f'机器人: {text}')
 
     def _on_remote_data(self, data):
-        """处理遥控器回调数据。"""
         chat_data = data.get(CHAT_WIDGET_ID)
         if not chat_data:
             return
@@ -112,7 +160,6 @@ class CafeDeliveryBot:
             self._handle_chat(user_input)
 
     def _handle_chat(self, user_input):
-        """处理用户聊天消息，提取桌号。"""
         self.messages.append({"role": "user", "content": user_input})
         response = self.llm.chat(self.messages, session_id=SESSION_ID)
         result = parse_llm_response(response)
@@ -121,17 +168,21 @@ class CafeDeliveryBot:
         table = result.get("table")
 
         if table is not None:
+            table = int(table)
+            table_key = f'table{table}'
+            if table_key not in self.points:
+                self._send_reply(f'抱歉，没有 {table} 号桌，我们只有 1-6 号桌，请重新告诉我。')
+                return
+
             self._pending_table = table
             self._waiting_confirm = True
-            confirm_msg = f'好的，我确认一下——您要把咖啡送到 {table} 号桌，对吗？'
-            self._send_reply(confirm_msg)
+            self._send_reply(f'好的，我确认一下——您要把咖啡送到 {table} 号桌，对吗？')
             self.messages.append({"role": "assistant", "content": response})
         else:
             self._send_reply(reply)
             self.messages.append({"role": "assistant", "content": response})
 
     def _handle_confirm(self, user_input):
-        """处理用户对桌号的确认。"""
         self._waiting_confirm = False
         confirm_response = self.llm.chat(
             [{"role": "user", "content":
@@ -142,58 +193,123 @@ class CafeDeliveryBot:
 
         if confirm_result.get("confirmed", False):
             self.confirmed_table = self._pending_table
-            reply = confirm_result.get("reply",
-                                       f"收到！马上为您将咖啡送到 {self._pending_table} 号桌！")
-            self._send_reply(reply)
-            print(f'\n{"=" * 50}')
-            print(f'  最终确认: 送咖啡到 {self.confirmed_table} 号桌')
-            print(f'{"=" * 50}')
+            self._send_reply(f'收到！马上为您将咖啡送到 {self._pending_table} 号桌！')
             self._done.set()
         else:
             reply = confirm_result.get("reply", "好的，那请您再告诉我要送到几号桌呢？")
             self._send_reply(reply)
             self._pending_table = None
 
-    def wait_for_result(self, timeout=120):
-        """等待用户确认桌号，返回桌号或 None。"""
+    def wait_for_table(self, timeout=1800):
         self._done.wait(timeout=timeout)
         return self.confirmed_table
 
+    def deliver(self):
+        """执行完整配送流程。"""
+        table_key = f'table{self.confirmed_table}'
+        bar_pos = self.points['bar']
+        table_pos = self.points[table_key]
+
+        # 记录起始位置
+        start_pose = self.nav.get_pose()
+
+        # 1. 导航到吧台
+        self._send_reply('正在前往吧台取咖啡...')
+        print('\n[Step 1] 导航到吧台')
+        self.nav.nav_to(*bar_pos)
+
+        # 2. 抓取杯子
+        print('[Step 2] 抓取杯子')
+        self.serve.take_cup()
+        time.sleep(1)
+
+        # 3. 导航到目标桌
+        self._send_reply(f'咖啡已取到，正在送往 {self.confirmed_table} 号桌...')
+        print(f'[Step 3] 导航到 {self.confirmed_table} 号桌')
+        self.nav.nav_to(*table_pos)
+
+        # 4. 放下杯子
+        print('[Step 4] 放下杯子')
+        self.serve.place_cup()
+        time.sleep(1)
+
+        # 5. 返回起始位置
+        self._send_reply(f'咖啡已送到 {self.confirmed_table} 号桌，正在返回...')
+        print('[Step 5] 返回起始位置')
+        if start_pose[0] is not None:
+            self.nav.nav_to(*start_pose)
+
+        self._send_reply(f'配送完成！咖啡已放在 {self.confirmed_table} 号桌，请慢用～')
+        print('\n[OK] 配送完成!')
+
+
+# ------------------------------------------------------------------ #
+#  入口
+# ------------------------------------------------------------------ #
 
 def main():
-    rclpy.init()
+    points = load_points(POINTS_FILE)
+    print(f'已加载 {len(points)} 个位置点: {", ".join(points.keys())}')
 
-    print('=' * 50)
-    print('  咖啡厅送餐机器人 (RemoteControl)')
-    print('=' * 50)
-    print()
-
-    bot = CafeDeliveryBot()
+    nav = None
+    serve = None
+    bot = None
 
     try:
+        # 初始化导航
+        nav = Navigator(
+            robot_id=Config.CHASSIS_ROBOT_ID,
+            laser_topic=Config.LASER_SCAN_TOPIC,
+            map_path=MAP_PATH,
+            mode=Config.CHASSIS_MODE,
+        )
+
+        # 初始化抓取/放置
+        serve = Serve(
+            torso_id=Config.TORSO_ID,
+            left_arm_id=Config.LEFT_ARM_ID,
+            right_arm_id=Config.RIGHT_ARM_ID,
+            left_gripper_id=Config.LEFT_GRIPPER_ID,
+            right_gripper_id=Config.RIGHT_GRIPPER_ID,
+            left_cam_topic=Config.LEFT_CAM_TOPIC,
+            right_cam_topic=Config.RIGHT_CAM_TOPIC,
+            mode='sim',
+        )
+
+        # 初始化聊天机器人
+        bot = CafeDeliveryBot(nav=nav, serve=serve, points=points)
+
         executor = SingleThreadedExecutor()
         executor.add_node(bot.rc)
-
-        # 在后台 spin，等待 WebSocket 连接建立
         spin_thread = threading.Thread(target=executor.spin, daemon=True)
         spin_thread.start()
 
-        # 等待连接就绪后发送问候
-        import time
+        # 等待连接后发问候
         time.sleep(3)
         bot.send_greeting()
 
-        table = bot.wait_for_result(timeout=1800)
+        # 等待用户确认桌号
+        table = bot.wait_for_table()
         if table is None:
             print('\n超时，未收到确认。')
+            return
+
+        # 执行配送
+        bot.deliver()
 
     except KeyboardInterrupt:
-        print('\n中断')
+        print('\n[INFO] 中断')
+    except Exception as e:
+        print(f'[ERROR] {e}')
+        import traceback
+        traceback.print_exc()
     finally:
-        bot.rc.destroy_node()
-        rclpy.shutdown()
-
-    return bot.confirmed_table
+        if bot:
+            bot.rc.destroy_node()
+        if serve:
+            serve.shutdown()
+        if nav:
+            nav.shutdown()
 
 
 if __name__ == '__main__':
