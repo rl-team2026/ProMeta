@@ -218,23 +218,25 @@ class CafeDeliveryBot:
             self._send_reply(reply)
             self.messages.append({"role": "assistant", "content": response})
 
+    _CONFIRM_WORDS = {'对', '是', '是的', '好', '好的', '没错', '确认', '嗯', '行',
+                       '可以', '对的', 'yes', 'ok', 'y', '确定', '就是', '没问题'}
+    _DENY_WORDS = {'不', '不是', '不对', '错', '换', '改', 'no', '不要'}
+
     def _handle_confirm(self, user_input):
         self._waiting_confirm = False
-        confirm_response = self.llm.chat(
-            [{"role": "user", "content":
-              f'用户说了"{user_input}"，他是在确认送到{self._pending_table}号桌吗？'
-              f'回复 JSON: {{"confirmed": true/false, "reply": "回复文本"}}'}]
-        )
-        confirm_result = parse_llm_response(confirm_response)
+        text = user_input.strip().lower()
 
-        if confirm_result.get("confirmed", False):
+        # 简单关键词匹配，不再依赖 LLM 判断确认
+        confirmed = any(w in text for w in self._CONFIRM_WORDS)
+        denied = any(w in text for w in self._DENY_WORDS)
+
+        if denied or (not confirmed):
+            self._send_reply('好的，那请您再告诉我要送到几号桌呢？')
+            self._pending_table = None
+        else:
             self.confirmed_table = self._pending_table
             self._send_reply(f'收到！马上为您将咖啡送到 {self._pending_table} 号桌！')
             self._done.set()
-        else:
-            reply = confirm_result.get("reply", "好的，那请您再告诉我要送到几号桌呢？")
-            self._send_reply(reply)
-            self._pending_table = None
 
     def wait_for_table(self, timeout=1800):
         self._done.wait(timeout=timeout)
