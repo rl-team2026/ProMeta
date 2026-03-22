@@ -294,7 +294,7 @@ def main():
     bot = None
 
     try:
-        # 1. 先启动聊天机器人（快速，让用户立刻开始交互）
+        # 1. 启动聊天机器人（让用户立刻开始交互）
         rclpy.init()
         bot = CafeDeliveryBot(nav=None, serve=None, points=points)
 
@@ -306,37 +306,49 @@ def main():
         time.sleep(3)
         bot.send_greeting()
 
-        # 2. 等待用户确认桌号
+        # 2. 异步初始化导航和抓取（聊天同时进行）
+        init_ready = threading.Event()
+
+        def _init_services():
+            nonlocal nav, serve
+            print('[后台] 正在初始化导航和机械臂...')
+            nav = Navigator(
+                robot_id=Config.CHASSIS_ROBOT_ID,
+                laser_topic=Config.LASER_SCAN_TOPIC,
+                map_path=MAP_PATH,
+                mode=Config.CHASSIS_MODE,
+            )
+            serve = Serve(
+                torso_id=Config.TORSO_ID,
+                left_arm_id=Config.LEFT_ARM_ID,
+                right_arm_id=Config.RIGHT_ARM_ID,
+                left_gripper_id=Config.LEFT_GRIPPER_ID,
+                right_gripper_id=Config.RIGHT_GRIPPER_ID,
+                left_cam_topic=Config.LEFT_CAM_TOPIC,
+                right_cam_topic=Config.RIGHT_CAM_TOPIC,
+                mode='sim',
+            )
+            bot.nav = nav
+            bot.serve = serve
+            print('[后台] 导航和机械臂就绪!')
+            init_ready.set()
+
+        init_thread = threading.Thread(target=_init_services, daemon=True)
+        init_thread.start()
+
+        # 3. 等待用户确认桌号
         table = bot.wait_for_table()
         if table is None:
             print('\n超时，未收到确认。')
             return
 
-        # 3. 确认桌号后，初始化导航和抓取（用户等待期间启动）
-        bot._send_reply('收到，正在准备出发，请稍候...')
+        # 4. 确认桌号后，等待后台初始化完成
+        if not init_ready.is_set():
+            bot._send_reply('收到，系统正在准备中，请稍候...')
+            init_ready.wait()
+        bot._send_reply(f'好的，马上为您将咖啡送到 {table} 号桌！')
 
-        nav = Navigator(
-            robot_id=Config.CHASSIS_ROBOT_ID,
-            laser_topic=Config.LASER_SCAN_TOPIC,
-            map_path=MAP_PATH,
-            mode=Config.CHASSIS_MODE,
-        )
-
-        serve = Serve(
-            torso_id=Config.TORSO_ID,
-            left_arm_id=Config.LEFT_ARM_ID,
-            right_arm_id=Config.RIGHT_ARM_ID,
-            left_gripper_id=Config.LEFT_GRIPPER_ID,
-            right_gripper_id=Config.RIGHT_GRIPPER_ID,
-            left_cam_topic=Config.LEFT_CAM_TOPIC,
-            right_cam_topic=Config.RIGHT_CAM_TOPIC,
-            mode='sim',
-        )
-
-        bot.nav = nav
-        bot.serve = serve
-
-        # 4. 执行配送
+        # 5. 执行配送
         bot.deliver()
 
     except KeyboardInterrupt:
