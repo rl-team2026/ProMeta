@@ -290,7 +290,6 @@ cafe_service_robot/
 │   ├── navigator.py                 #   导航能力封装
 │   ├── navigation.py                #   导航执行脚本
 │   ├── test_nav.py                  #   导航测试
-│   ├── robot.sdf                    #   机器人模型描述文件
 │   ├── mobile_galaxea_r1_lite_chassis.md  # 底盘 API 详细文档
 │   └── config/
 │       ├── slam_params.yaml         #   SLAM 参数
