@@ -25,8 +25,8 @@ ROOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, ROOT_DIR)
 from config import Config
 
-# 导航能力 (lesson0)
-sys.path.insert(0, os.path.join(ROOT_DIR, 'lesson0'))
+# 导航能力 (lesson1)
+sys.path.insert(0, os.path.join(ROOT_DIR, 'lesson1'))
 from navigator import Navigator
 
 # 抓取/放置能力 (lesson3)
@@ -38,7 +38,7 @@ BAR_POS = (2.55, -3.0, math.radians(0))        # 吧台取杯
 TABLE_POS = (-0.48, -5.8, math.radians(0))    # 顾客桌
 HOME_POS = (5.0, -7.0, math.radians(180))       # 待命位置
 
-MAP_PATH = os.path.join(ROOT_DIR, 'lesson0', 'maps', 'map.yaml')
+MAP_PATH = os.path.join(ROOT_DIR, 'lesson1', 'maps', 'map.yaml')
 
 
 def main():

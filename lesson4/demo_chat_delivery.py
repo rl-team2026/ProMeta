@@ -33,8 +33,8 @@ ROOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, ROOT_DIR)
 from config import Config
 
-# 导航能力 (lesson0)
-sys.path.insert(0, os.path.join(ROOT_DIR, 'lesson0'))
+# 导航能力 (lesson1)
+sys.path.insert(0, os.path.join(ROOT_DIR, 'lesson1'))
 from navigator import Navigator
 
 # 抓取/放置能力 (lesson3)
@@ -47,7 +47,7 @@ from rabo_dev_kit import Chat, RemoteControl
 REMOTE_ID = 'ccc183c575fbcb30978bd2972a8640c53'
 CHAT_WIDGET_ID = 'd99ab52359014b409d1ef5394d126b29'
 POINTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'points.txt')
-MAP_PATH = os.path.join(ROOT_DIR, 'lesson0', 'maps', 'map.yaml')
+MAP_PATH = os.path.join(ROOT_DIR, 'lesson1', 'maps', 'map.yaml')
 
 SESSION_ID = 'cafe_delivery_001'
 

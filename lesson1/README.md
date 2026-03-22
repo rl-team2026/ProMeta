@@ -1,4 +1,4 @@
-# Lesson 0：环境搭建与底盘控制入门
+# Lesson 1：环境搭建与底盘控制入门
 
 ## 一、课程目标
 
@@ -21,8 +21,7 @@
 
 | 课程 | 主题 | 核心能力 |
 |------|------|----------|
-| **Lesson 0**（本课） | 环境搭建与底盘控制 | 环境配置、底盘驱动、建图、导航目标设定 |
-| **Lesson 1** | SLAM 建图与自主导航 | Nav2 导航栈、路径规划、自主避障 |
+| **Lesson 1**（本课） | 环境搭建与底盘控制 | 环境配置、底盘驱动、SLAM 建图、自主导航 |
 | **Lesson 2** | 双目视觉咖啡杯识别 | YOLO 目标检测、双目测距、3D 定位 |
 | **Lesson 3** | 机械臂抓取与放置 | 机械臂控制、坐标变换、抓取策略 |
 | **Lesson 4** | 系统集成与对话交互 | LLM 对话、完整送餐流程 |
@@ -177,7 +176,7 @@ base.shutdown()
 **目的**：让机器人在仿真环境中边走边构建地图，生成后续导航需要的 2D 栅格地图。
 
 ```bash
-cd lesson0
+cd lesson1
 python3 mapping.py
 ```
 
@@ -283,7 +282,7 @@ cafe_service_robot/
 ├── config.py                        # 全局配置中心（所有 lesson 共用）
 ├── requirements.txt                 # Python 依赖
 │
-├── lesson0/                         # 本课：环境搭建与底盘控制
+├── lesson1/                         # 本课：环境搭建与底盘控制
 │   ├── README.md                    #   本教程
 │   ├── topic_bridge.py              #   rabo↔ROS2 话题桥接节点
 │   ├── mapping.py                   #   SLAM 建图脚本
@@ -297,7 +296,6 @@ cafe_service_robot/
 │       ├── slam_params.yaml         #   SLAM 参数
 │       └── nav2_params.yaml         #   Nav2 导航参数
 │
-├── lesson1-navigation/              # SLAM 建图与自主导航（深入讲解）
 ├── lesson2/                         # 双目视觉咖啡杯识别与 3D 定位
 ├── lesson3/                         # 机械臂抓取与放置
 └── lesson4/                         # 系统集成与对话交互
@@ -377,4 +375,4 @@ rabo 仿真平台有自己的话题命名规则（如 `tp_lid_6cd712...`），�
 - 一组标记好的导航目标点
 - 对底盘控制和 ROS2 基础的理解
 
-接下来进入 **Lesson 1**，深入学习 SLAM 建图与自主导航的原理和实现细节。
+接下来进入 **Lesson 2**，学习双目视觉咖啡杯识别与 3D 定位。
