@@ -1,3 +1,3 @@
-from .detector import CupDetector
+from .detector import CupDetector, CUP_TYPES
 
-__all__ = ['CupDetector']
+__all__ = ['CupDetector', 'CUP_TYPES']

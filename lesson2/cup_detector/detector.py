@@ -23,8 +23,14 @@ import numpy as np
 import onnxruntime as ort
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
-_DEFAULT_ONNX = os.path.join(_DIR, 'config', 'coffe_cup_hot.onnx')
-_DEFAULT_CALIB = os.path.join(_DIR, 'config', 'stereo_calib.yaml')
+_CONFIG_DIR = os.path.join(_DIR, 'config')
+
+# 杯子类型注册表：名称 → (onnx模型, 标定文件)
+CUP_TYPES = {
+    'hot': ('coffe_cup_hot.onnx', 'stereo_calib.yaml'),
+    'ice': ('coffee_cpu_ice.onnx', 'stereo_calib_ice.yaml'),
+}
+DEFAULT_CUP_TYPE = 'hot'
 
 
 @dataclass
@@ -44,14 +50,22 @@ class CupDetector:
     双目杯子检测器。
 
     参数:
-        onnx_path:  YOLOv8 ONNX 模型路径
-        calib_path: 双目标定文件路径
+        cup_type:   杯子类型名称（如 'hot', 'ice'），从 CUP_TYPES 注册表加载
+        onnx_path:  YOLOv8 ONNX 模型路径（指定后忽略 cup_type 的模型配置）
+        calib_path: 双目标定文件路径（指定后忽略 cup_type 的标定配置）
         conf_threshold: YOLO 置信度阈值
     """
 
-    def __init__(self, onnx_path=None, calib_path=None, conf_threshold=0.25):
-        onnx_path = onnx_path or _DEFAULT_ONNX
-        calib_path = calib_path or _DEFAULT_CALIB
+    def __init__(self, cup_type=None, onnx_path=None, calib_path=None,
+                 conf_threshold=0.25):
+        cup_type = cup_type or DEFAULT_CUP_TYPE
+        if cup_type not in CUP_TYPES:
+            raise ValueError(
+                f'未知杯子类型: {cup_type}，可选: {list(CUP_TYPES.keys())}')
+
+        default_onnx, default_calib = CUP_TYPES[cup_type]
+        onnx_path = onnx_path or os.path.join(_CONFIG_DIR, default_onnx)
+        calib_path = calib_path or os.path.join(_CONFIG_DIR, default_calib)
 
         if not os.path.exists(onnx_path):
             raise FileNotFoundError(f'ONNX 模型不存在: {onnx_path}')
