@@ -16,12 +16,14 @@ pip install opencv-python numpy onnxruntime
 import cv2
 from cup_detector import CupDetector
 
-detector = CupDetector()
+# 通过 cup_type 指定杯子类型
+detector_hot = CupDetector(cup_type='hot')   # 热杯（默认）
+detector_ice = CupDetector(cup_type='ice')   # 冰杯
 
 left_img = cv2.imread('left.png')
 right_img = cv2.imread('right.png')
 
-result = detector.detect(left_img, right_img)
+result = detector_hot.detect(left_img, right_img)
 
 if result is None:
     print('未检测到杯子')
@@ -29,6 +31,13 @@ else:
     x, y, z = result.position
     print(f'杯子坐标: x={x:.4f}, y={y:.4f}, z={z:.4f} (米)')
 ```
+
+支持的杯子类型：
+
+| cup_type | 模型文件 | 标定文件 |
+|----------|----------|----------|
+| `hot`（默认） | `coffe_cup_hot.onnx` | `stereo_calib.yaml` |
+| `ice` | `coffee_cpu_ice.onnx` | `stereo_calib_ice.yaml` |
 
 ### 命令行
 
@@ -72,7 +81,7 @@ from cup_detector import CupDetector
 class CupLocalizerNode(Node):
     def __init__(self):
         super().__init__('cup_localizer')
-        self.detector = CupDetector()
+        self.detector = CupDetector(cup_type='hot')
         self.latest_left = None
         self.latest_right = None
 
@@ -121,10 +130,12 @@ class CupLocalizerNode(Node):
 ```
 cup_detector/
 ├── __init__.py
-├── __main__.py          # 命令行入口
-├── detector.py          # CupDetector 核心类
+├── __main__.py              # 命令行入口
+├── detector.py              # CupDetector 核心类（含 CUP_TYPES 注册表）
 ├── README.md
 └── config/
-    ├── cup_yolov8n.onnx   # YOLOv8 检测模型
-    └── stereo_calib.yaml  # 双目相机标定参数
+    ├── coffe_cup_hot.onnx       # 热杯 YOLO 模型
+    ├── stereo_calib.yaml        # 热杯标定参数
+    ├── coffee_cpu_ice.onnx      # 冰杯 YOLO 模型
+    └── stereo_calib_ice.yaml    # 冰杯标定参数
 ```

@@ -313,7 +313,7 @@ python train.py
 
 - 基于预训练的 `yolov8n.pt` 微调（迁移学习），50 个 epoch
 - 训练完成后自动导出为 ONNX 格式
-- 最终模型：`config/cup_yolov8n.onnx`（约 6MB）
+- 最终模型：`config/y{时间戳}.onnx`（约 6MB）
 
 **训练结果**：mAP50 = 0.995（几乎完美检测）
 
@@ -373,7 +373,10 @@ python evaluate.py
 ```python
 from cup_detector import CupDetector
 
-detector = CupDetector()
+# 通过 cup_type 指定杯子类型
+detector = CupDetector(cup_type='hot')   # 热杯（默认）
+detector = CupDetector(cup_type='ice')   # 冰杯
+
 result = detector.detect(left_img, right_img)
 
 if result is not None:
@@ -381,16 +384,13 @@ if result is not None:
     print(f'杯子在机器人前方 {x:.2f}m, 偏右 {y:.2f}m, 高度 {z:.2f}m')
 ```
 
+支持的杯子类型在 `detector.py` 的 `CUP_TYPES` 注册表中管理，新增杯子只需加一行配置。
+
 也支持命令行使用：
 
 ```bash
 python -m cup_detector left.png right.png
-# 输出:
-# 检测到杯子:
-#   世界坐标: x=0.9788  y=-0.1356  z=0.9846  (米)
-#   置信度:   0.42
-#   视差:     28.1 px
-#   耗时:     17.3 ms
+python -m cup_detector --cup-type ice left.png right.png
 ```
 
 ### Step 6：ROS2 集成
@@ -473,7 +473,8 @@ lesson2/
 │   ├── stereo_locator.py              #   双目定位核心逻辑
 │   ├── evaluate.py                    #   精度评估脚本
 │   └── config/
-│       └── stereo_calib.yaml          #   标定结果
+│       ├── stereo_calib.yaml          #   热杯标定结果
+│       └── stereo_calib_ice.yaml     #   冰杯标定结果
 │
 ├── yolo_training/                     # Step 3: YOLO 训练
 │   ├── prepare_data.py                #   数据集准备
@@ -482,7 +483,8 @@ lesson2/
 │   └── dataset/                       #   YOLO 格式数据集
 │
 ├── config/
-│   └── cup_yolov8n.onnx               # 训练好的 YOLO 模型
+│   ├── coffe_cup_hot.onnx             # 热杯 YOLO 模型
+│   └── coffee_cpu_ice.onnx            # 冰杯 YOLO 模型
 │
 └── cup_detector/                      # Step 5 & 6: 部署模块
     ├── __init__.py
@@ -491,8 +493,10 @@ lesson2/
     ├── demo_ros2.py                   #   ROS2 实时检测 demo
     ├── README.md                      #   API 使用文档
     └── config/
-        ├── cup_yolov8n.onnx           #   YOLO 模型
-        └── stereo_calib.yaml          #   标定参数
+        ├── coffe_cup_hot.onnx         #   热杯 YOLO 模型
+        ├── stereo_calib.yaml          #   热杯标定参数
+        ├── coffee_cpu_ice.onnx        #   冰杯 YOLO 模型
+        └── stereo_calib_ice.yaml      #   冰杯标定参数
 ```
 
 ### 环境依赖
@@ -553,7 +557,7 @@ python3 run.py
 ```python
 from cup_detector import CupDetector
 
-detector = CupDetector()
+detector = CupDetector(cup_type='hot')   # 或 'ice'
 result = detector.detect(left_img, right_img)
 if result:
     print(result.position)  # (x, y, z) 相对机器人坐标，单位米
