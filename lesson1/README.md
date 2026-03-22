@@ -58,12 +58,24 @@ sudo apt install ros-jazzy-teleop-twist-keyboard
 sudo apt install ros-jazzy-cv-bridge ros-jazzy-tf2-ros
 ```
 
-### 3.3 Python 依赖
+### 3.3 Python 虚拟环境与依赖
+
+建议使用 `venv` 隔离项目依赖。由于项目依赖 ROS2 的系统包（如 `rclpy`），创建时需加 `--system-site-packages`：
 
 ```bash
 cd cafe_service_robot
+
+# 创建虚拟环境（继承系统 ROS2 包）
+python3 -m venv venv --system-site-packages
+
+# 激活
+source venv/bin/activate
+
+# 安装项目依赖
 pip install -r requirements.txt
 ```
+
+之后每次打开新终端都需要重新激活：`source venv/bin/activate`
 
 依赖包括：`numpy`、`opencv-python`、`onnxruntime`、`pyyaml`、`scipy`、`ultralytics`、`matplotlib`
 

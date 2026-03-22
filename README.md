@@ -11,9 +11,9 @@
       │
       ▼
 ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│  LLM 对话    │───→│  导航到吧台  │───→│ 视觉识别+抓取│───→│  导航到桌位  │───→│  放置杯子   │
-│  提取桌号    │    │  Nav2 规划   │    │ 双目定位+臂  │    │  Nav2 规划   │    │  机械臂放置  │
-│  (Lesson 4)  │    │  (Lesson 1)  │    │  (Lesson 2+3)│    │  (Lesson 1)  │    │  (Lesson 3)  │
+│  LLM 对话    │───→│  导航到吧台  │───→│ 视觉识别+抓取 │───→│  导航到桌位   │───→│  放置杯子    │
+│  提取桌号    │    │  Nav2 规划   │    │ 双目定位+臂  │     │  Nav2 规划  │     │  机械臂放置  │
+│  (Lesson 4) │    │  (Lesson 1) │    │ (Lesson 2+3)│    │  (Lesson 1) │    │  (Lesson 3) │
 └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
 ```
 
@@ -27,10 +27,11 @@
 
 让机器人在室内环境中从 A 点移动到 B 点，需要解决两个问题：
 
-| 问题 | 输入 | 输出 | 解决方案 |
-|------|------|------|----------|
-| **建图**：环境长什么样？ | 激光雷达 + 里程计 | 2D 栅格地图 | SLAM Toolbox |
-| **导航**：怎么走过去？ | 地图 + 当前位置 + 目标 | 运动指令 | Nav2 导航栈 |
+
+| 问题                     | 输入                   | 输出        | 解决方案     |
+| ------------------------ | ---------------------- | ----------- | ------------ |
+| **建图**：环境长什么样？ | 激光雷达 + 里程计      | 2D 栅格地图 | SLAM Toolbox |
+| **导航**：怎么走过去？   | 地图 + 当前位置 + 目标 | 运动指令    | Nav2 导航栈  |
 
 建图是一次性的（只做一次），导航是持续运行的。
 
@@ -115,10 +116,11 @@ Y = (v - cy) × Z / fy
 
 单用 YOLO 或单用轮廓检测都不够好，系统采用**两级策略**：
 
-| 方案 | 平均误差 | 最大误差 |
-|------|----------|----------|
-| 纯 YOLO | 15.0mm | 64.4mm |
-| 纯 OpenCV 轮廓 | 1.7mm | 7.4mm |
+
+| 方案                | 平均误差  | 最大误差  |
+| ------------------- | --------- | --------- |
+| 纯 YOLO             | 15.0mm    | 64.4mm    |
+| 纯 OpenCV 轮廓      | 1.7mm     | 7.4mm     |
 | **YOLO + 轮廓精修** | **1.6mm** | **5.9mm** |
 
 1. **YOLO 粗检测**：快速找到杯子的 bounding box（速度快、鲁棒性好）
@@ -210,11 +212,12 @@ ultralytics + PyTorch (~2GB)  ──→  onnxruntime (~10MB)
 
 等待过程中每 30 秒主动发起话题，根据当前阶段切换内容：
 
-| 阶段 | 话题方向 |
-|------|----------|
-| 点单中 | 轻松闲聊 + 提醒告知桌号 |
-| 取咖啡中 | 咖啡文化小知识 |
-| 送咖啡中 | 咖啡相关趣味话题 |
+
+| 阶段     | 话题方向                |
+| -------- | ----------------------- |
+| 点单中   | 轻松闲聊 + 提醒告知桌号 |
+| 取咖啡中 | 咖啡文化小知识          |
+| 送咖啡中 | 咖啡相关趣味话题        |
 
 ### 5.4 异步初始化
 
@@ -252,13 +255,14 @@ config.py                    ← 全局配置（话题名、设备 ID、物理�
 
 ### 各模块职责边界
 
-| 模块 | 输入 | 输出 | 单次耗时 |
-|------|------|------|----------|
-| **Navigator** | 目标坐标 (x, y, yaw) | 到达/失败 | 数十秒 |
-| **CupDetector** | 左右相机图像 | 杯子 3D 坐标 + 置信度 | ~17ms |
-| **Serve** | 无（内部订阅相机） | take_cup() / place_cup() | 数秒 |
-| **Chat (LLM)** | 用户消息 | 桌号 / 闲聊回复 | ~1s |
-| **RemoteControl** | 回调函数 | 遥控器消息收发 | 实时 |
+
+| 模块              | 输入                 | 输出                     | 单次耗时 |
+| ----------------- | -------------------- | ------------------------ | -------- |
+| **Navigator**     | 目标坐标 (x, y, yaw) | 到达/失败                | 数十秒   |
+| **CupDetector**   | 左右相机图像         | 杯子 3D 坐标 + 置信度    | ~17ms    |
+| **Serve**         | 无（内部订阅相机）   | take_cup() / place_cup() | 数秒     |
+| **Chat (LLM)**    | 用户消息             | 桌号 / 闲聊回复          | ~1s      |
+| **RemoteControl** | 回调函数             | 遥控器消息收发           | 实时     |
 
 ---
 
@@ -298,23 +302,55 @@ cafe_service_robot/
 
 ## 八、快速开始
 
-### 环境依赖
+### 创建 Python 虚拟环境
+
+强烈建议使用 `venv` 隔离项目依赖，避免与系统 Python 或其他项目产生冲突。
 
 ```bash
-# Python 依赖
-pip install -r requirements.txt
+# 1. 进入项目目录
+cd cafe_service_robot
 
-# ROS2 Jazzy + Nav2
+# 2. 创建虚拟环境
+python3 -m venv venv
+
+# 3. 激活虚拟环境
+source venv/bin/activate    # Linux / macOS
+# venv\Scripts\activate     # Windows
+
+# 4. 安装项目依赖
+pip install -r requirements.txt
+```
+
+激活后终端会显示 `(venv)` 前缀，表示当前处于虚拟环境中。之后每次打开新终端都需要重新激活：
+
+```bash
+cd cafe_service_robot
+source venv/bin/activate
+```
+
+退出虚拟环境使用 `deactivate` 命令。
+
+### ROS2 依赖
+
+```bash
+# ROS2 Jazzy + Nav2（系统级安装，不在 venv 内）
 sudo apt install ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
     ros-jazzy-slam-toolbox ros-jazzy-teleop-twist-keyboard \
     ros-jazzy-cv-bridge ros-jazzy-tf2-ros
 ```
 
+> **注意**：ROS2 包通过 apt 安装在系统级别。如果 venv 中无法 `import rclpy`，创建虚拟环境时加上 `--system-site-packages` 参数以继承系统包：
+>
+> ```bash
+> python3 -m venv venv --system-site-packages
+> ```
+
 ### 各课程入口
 
-| 课程 | 快速体验 | 详细教程 |
-|------|----------|----------|
-| Lesson 1：底盘与导航 | `cd lesson1 && python3 mapping.py` | [lesson1/README.md](lesson1/README.md) |
-| Lesson 2：视觉识别 | `cd lesson2/demo && python3 run.py` | [lesson2/README.md](lesson2/README.md) |
+
+| 课程                 | 快速体验                                 | 详细教程                               |
+| -------------------- | ---------------------------------------- | -------------------------------------- |
+| Lesson 1：底盘与导航 | `cd lesson1 && python3 mapping.py`       | [lesson1/README.md](lesson1/README.md) |
+| Lesson 2：视觉识别   | `cd lesson2/demo && python3 run.py`      | [lesson2/README.md](lesson2/README.md) |
 | Lesson 3：机械臂操作 | `cd lesson3 && python3 demo_grab_cup.py` | [lesson3/README.md](lesson3/README.md) |
-| Lesson 4：完整送餐 | `cd lesson4 && python3 chat_delivery.py` | [lesson4/README.md](lesson4/README.md) |
+| Lesson 4：完整送餐   | `cd lesson4 && python3 chat_delivery.py` | [lesson4/README.md](lesson4/README.md) |
