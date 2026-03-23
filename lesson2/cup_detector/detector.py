@@ -25,10 +25,10 @@ import onnxruntime as ort
 _DIR = os.path.dirname(os.path.abspath(__file__))
 _CONFIG_DIR = os.path.join(_DIR, 'config')
 
-# 杯子类型注册表：名称 → (onnx模型, 标定文件, 默认置信度阈值)
+# 杯子类型注册表：名称 → (onnx模型, 标定文件, 默认置信度阈值, x方向补偿量)
 CUP_TYPES = {
-    'hot': ('coffe_cup_hot.onnx', 'stereo_calib.yaml', 0.25),
-    'ice': ('coffee_cpu_ice.onnx', 'stereo_calib_ice.yaml', 0.05),
+    'hot': ('coffe_cup_hot.onnx', 'stereo_calib.yaml', 0.25, 0.0),
+    'ice': ('coffee_cpu_ice.onnx', 'stereo_calib_ice.yaml', 0.05, -0.04),
 }
 DEFAULT_CUP_TYPE = 'hot'
 
@@ -63,7 +63,8 @@ class CupDetector:
             raise ValueError(
                 f'未知杯子类型: {cup_type}，可选: {list(CUP_TYPES.keys())}')
 
-        default_onnx, default_calib, default_conf = CUP_TYPES[cup_type]
+        default_onnx, default_calib, default_conf, x_offset = CUP_TYPES[cup_type]
+        self._x_offset = x_offset
         conf_threshold = conf_threshold if conf_threshold is not None else default_conf
         onnx_path = onnx_path or os.path.join(_CONFIG_DIR, default_onnx)
         calib_path = calib_path or os.path.join(_CONFIG_DIR, default_calib)
@@ -133,6 +134,7 @@ class CupDetector:
 
         # 相机坐标 → 世界坐标
         world_pos = self._R_inv @ (cam_pos - self._t)
+        world_pos[0] += self._x_offset  # 杯子类型 X 方向补偿
 
         return CupDetection(
             position=tuple(world_pos),
