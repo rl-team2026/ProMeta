@@ -191,11 +191,15 @@ class Serve:
         cup_x, cup_y, cup_z = result.position
         self._node.get_logger().info(
             f'检测到杯子: x={cup_x:.3f} y={cup_y:.3f} z={cup_z:.3f} '
-            f'置信度={result.confidence:.2f}')
+            f'置信度={result.confidence:.2f} '
+            f'左目像素=({result.left_pixel[0]:.1f}, {result.left_pixel[1]:.1f}) '
+            f'bbox={result.bbox} 视差={result.disparity:.1f}px')
 
         # 选择手臂
         use_left = cup_y > 0
         side = '左' if use_left else '右'
+        self._node.get_logger().info(
+            f'cup_y={cup_y:.4f} → {"cup_y>0 → 左臂" if use_left else "cup_y<=0 → 右臂"}')
         arm_x, arm_y, arm_z = _chassis_to_arm(cup_x, cup_y, cup_z, use_left)
         self._node.get_logger().info(
             f'使用{side}臂 目标: x={arm_x:.3f} y={arm_y:.3f} z={arm_z:.3f}')
