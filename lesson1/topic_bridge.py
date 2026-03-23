@@ -119,9 +119,9 @@ class TopicBridge(Node):
         return self.get_clock().now().to_msg()
 
     # 迟滞阈值：避免 spin/drive 频繁切换（每次切换底盘速度归零）
-    SPIN_ENTER_THRESHOLD = 0.25   # 从 drive/stop 进入 spin 需要的角速度
-    SPIN_EXIT_THRESHOLD = 0.1     # 从 spin 退回 drive 的角速度
-    MODE_HOLD_TIME = 1.0          # 最小模式保持时间(秒)
+    SPIN_ENTER_THRESHOLD = 0.15   # 从 drive/stop 进入 spin 需要的角速度
+    SPIN_EXIT_THRESHOLD = 0.05    # 从 spin 退回 drive 的角速度
+    MODE_HOLD_TIME = 1.5          # 最小模式保持时间(秒)，原 0.5 太短导致频繁切换
 
     def _cmd_vel_callback(self, msg: Twist):
         """将 /cmd_vel 转换为 SDK drive()/spin() 调用（带迟滞防抖）。"""
@@ -130,8 +130,8 @@ class TopicBridge(Node):
         angular_z = msg.angular.z
         linear_x = msg.linear.x
 
-        # 有线速度时，小角速度视为路径修正，优先直行
-        if abs(linear_x) > 0.03 and abs(angular_z) < self.SPIN_ENTER_THRESHOLD:
+        # 已在直行模式中，小角速度视为路径修正，不切换到 spin
+        if self._cmd_vel_mode == 'drive' and abs(linear_x) > 0.03 and abs(angular_z) < self.SPIN_ENTER_THRESHOLD:
             angular_z = 0.0
 
         # 最小保持时间内不切换模式，只更新同模式速度
