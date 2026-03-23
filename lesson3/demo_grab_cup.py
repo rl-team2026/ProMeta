@@ -114,7 +114,7 @@ class GrabCupNode(Node):
         self.get_logger().info('抓取节点已启动，等待相机图像...')
 
         # 视觉检测器
-        self._detector = CupDetector()
+        self._detector = CupDetector(cup_type='ice')
 
         # 相机帧缓存
         self._latest_left = None
