@@ -37,7 +37,7 @@ from config import Config
 
 # 导入杯子检测器
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lesson2'))
-from cup_detector import CupDetector
+from cup_detector import DualCupDetector
 
 # ------------------------------------------------------------------ #
 #  常量
@@ -130,7 +130,7 @@ class Serve:
         self._mode = mode
 
         # 视觉检测器
-        self._detector = CupDetector(cup_type=cup_type)
+        self._detector = DualCupDetector(cup_type=cup_type)
         self._last_use_left = True  # 记录上次取杯使用的手臂
 
         # ROS2 节点 + 相机订阅

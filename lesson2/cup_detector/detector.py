@@ -156,7 +156,14 @@ class CupDetector:
         return u, v, bbox, conf
 
     def _yolo_detect(self, img):
-        """YOLO 检测，返回 ((x1,y1,x2,y2), confidence)"""
+        """YOLO 检测，返回置信度最高的 ((x1,y1,x2,y2), confidence)"""
+        results = self._yolo_detect_all(img)
+        if not results:
+            return None
+        return results[0]
+
+    def _yolo_detect_all(self, img):
+        """YOLO 检测，返回所有超过阈值的结果，按置信度降序。"""
         h, w = img.shape[:2]
         blob = cv2.resize(img, (self._input_size, self._input_size))
         blob = cv2.cvtColor(blob, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
@@ -165,24 +172,44 @@ class CupDetector:
         outputs = self._session.run(None, {self._input_name: blob})[0]
         preds = outputs[0].T
 
-        best_box, best_conf = None, 0.0
+        results = []
         for pred in preds:
             conf = float(pred[4:].max())
-            if conf > best_conf and conf >= self._conf_threshold:
-                best_conf = conf
-                best_box = pred[:4]
+            if conf >= self._conf_threshold:
+                cx, cy, bw, bh = pred[:4]
+                s = self._input_size
+                x1 = max(0, int((cx - bw / 2) / s * w))
+                y1 = max(0, int((cy - bh / 2) / s * h))
+                x2 = min(w, int((cx + bw / 2) / s * w))
+                y2 = min(h, int((cy + bh / 2) / s * h))
+                results.append(((x1, y1, x2, y2), conf))
 
-        if best_box is None:
-            return None
+        # NMS: 去除重叠的检测框（IoU > 0.5 只保留最高置信度）
+        results.sort(key=lambda x: -x[1])
+        filtered = []
+        for bbox, conf in results:
+            overlap = False
+            for kept_bbox, _ in filtered:
+                if self._iou(bbox, kept_bbox) > 0.5:
+                    overlap = True
+                    break
+            if not overlap:
+                filtered.append((bbox, conf))
 
-        cx, cy, bw, bh = best_box
-        s = self._input_size
-        x1 = max(0, int((cx - bw / 2) / s * w))
-        y1 = max(0, int((cy - bh / 2) / s * h))
-        x2 = min(w, int((cx + bw / 2) / s * w))
-        y2 = min(h, int((cy + bh / 2) / s * h))
+        return filtered
 
-        return (x1, y1, x2, y2), best_conf
+    @staticmethod
+    def _iou(a, b):
+        """计算两个 bbox 的 IoU。"""
+        x1 = max(a[0], b[0])
+        y1 = max(a[1], b[1])
+        x2 = min(a[2], b[2])
+        y2 = min(a[3], b[3])
+        inter = max(0, x2 - x1) * max(0, y2 - y1)
+        area_a = (a[2] - a[0]) * (a[3] - a[1])
+        area_b = (b[2] - b[0]) * (b[3] - b[1])
+        union = area_a + area_b - inter
+        return inter / union if union > 0 else 0
 
     def _refine_center(self, img, bbox):
         """在 bbox 区域内用轮廓质心精修中心"""
@@ -212,3 +239,125 @@ class CupDetector:
                 return M['m10'] / M['m00'] + rx1, M['m01'] / M['m00'] + ry1
 
         return (x1 + x2) / 2.0, (y1 + y2) / 2.0
+
+
+class DualCupDetector:
+    """
+    双模型投票检测器。
+
+    同时加载目标类型和所有其他类型的模型，通过排除对方也认识的目标，
+    只返回"我认识但对方不认识"的杯子，避免误抓。
+
+    用法:
+        detector = DualCupDetector(cup_type='hot')
+        result = detector.detect(left_img, right_img)
+    """
+
+    # 两个 bbox 中心距离小于此值（像素）视为同一目标
+    MATCH_DISTANCE = 40
+
+    def __init__(self, cup_type):
+        if cup_type not in CUP_TYPES:
+            raise ValueError(f'未知杯子类型: {cup_type}，可选: {list(CUP_TYPES.keys())}')
+
+        self._cup_type = cup_type
+        self._target = CupDetector(cup_type=cup_type)
+
+        # 加载所有其他类型的模型作为排除器
+        self._others = []
+        for other_type in CUP_TYPES:
+            if other_type != cup_type:
+                self._others.append(CupDetector(cup_type=other_type))
+
+    def detect(self, left_img, right_img):
+        """
+        双模型投票检测。
+
+        1. 目标模型检测左目图像中所有杯子
+        2. 其他模型也检测左目图像中所有杯子
+        3. 目标模型的结果中，排除掉与其他模型位置重叠的目标
+        4. 剩余结果中取置信度最高的，执行完整的双目定位
+        """
+        if left_img is None or right_img is None:
+            raise ValueError('输入图像不能为 None')
+
+        # 目标模型: 所有检测结果
+        target_results = self._target._yolo_detect_all(left_img)
+        if not target_results:
+            return None
+
+        # 其他模型: 所有检测结果的 bbox 中心 + 置信度
+        other_centers = []
+        for other in self._others:
+            for bbox, conf in other._yolo_detect_all(left_img):
+                cx = (bbox[0] + bbox[2]) / 2.0
+                cy = (bbox[1] + bbox[3]) / 2.0
+                other_centers.append((cx, cy, conf))
+
+        # 投票: 对每个目标，计算 目标置信度 / 对方置信度（比值）
+        # 比值越大，说明目标模型比对方更确信这是自己的杯子
+        scored = []
+        for bbox, conf in target_results:
+            tcx = (bbox[0] + bbox[2]) / 2.0
+            tcy = (bbox[1] + bbox[3]) / 2.0
+
+            # 找对方模型在同一位置的最高置信度
+            other_conf = 0.0
+            for ocx, ocy, oc in other_centers:
+                dist = ((tcx - ocx) ** 2 + (tcy - ocy) ** 2) ** 0.5
+                if dist < self.MATCH_DISTANCE and oc > other_conf:
+                    other_conf = oc
+
+            # 比值: 目标置信度 / max(对方置信度, 极小值)
+            ratio = conf / max(other_conf, 1e-6)
+            scored.append((bbox, conf, ratio))
+
+        # 按比值降序，比值最大的最可能是目标杯子
+        scored.sort(key=lambda x: -x[2])
+        best_bbox, best_conf, _ = scored[0]
+
+        # 用目标模型完成完整检测（轮廓精修 + 双目定位）
+        u_l, v_l = self._target._refine_center(left_img, best_bbox)
+
+        # 右目检测: 在所有结果中找与左目 v 坐标最接近的（同一水平线）
+        right_results = self._target._yolo_detect_all(right_img)
+        if not right_results:
+            return None
+
+        best_right = None
+        best_v_diff = float('inf')
+        for r_bbox, r_conf in right_results:
+            r_u, r_v = self._target._refine_center(right_img, r_bbox)
+            # 视差必须为正（右目像素 < 左目像素）且 v 坐标接近
+            v_diff = abs(r_v - v_l)
+            if r_u < u_l and v_diff < best_v_diff:
+                best_v_diff = v_diff
+                best_right = (r_u, r_v)
+
+        if best_right is None:
+            return None
+        u_r, v_r = best_right
+
+        # 视差 + 三角测量
+        disparity = u_l - u_r
+        if disparity <= 0:
+            return None
+
+        t = self._target
+        Z = t._fx * t._baseline / disparity
+        X = (u_l - t._cx) * Z / t._fx
+        Y = (v_l - t._cy) * Z / t._fy
+        cam_pos = np.array([X, Y, Z])
+
+        world_pos = t._R_inv @ (cam_pos - t._t)
+        world_pos[0] += t._x_offset
+
+        return CupDetection(
+            position=tuple(world_pos),
+            camera_position=tuple(cam_pos),
+            left_pixel=(u_l, v_l),
+            right_pixel=(u_r, v_r),
+            disparity=disparity,
+            bbox=best_bbox,
+            confidence=best_conf,
+        )
