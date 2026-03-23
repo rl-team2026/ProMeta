@@ -131,6 +131,7 @@ class Serve:
 
         # 视觉检测器
         self._detector = CupDetector(cup_type=cup_type)
+        self._last_use_left = True  # 记录上次取杯使用的手臂
 
         # ROS2 节点 + 相机订阅
         self._node = Node('serve_node')
@@ -229,6 +230,7 @@ class Serve:
             else:
                 arm.move_to(0.2, 0.34, 0.25, GRASP_ROLL, GRASP_PITCH, GRASP_YAW)
 
+            self._last_use_left = use_left
             self._node.get_logger().info(f'{side}臂抓取完成')
             return True
 
@@ -245,10 +247,12 @@ class Serve:
     #  place_cup
     # -------------------------------------------------------------- #
 
-    def place_cup(self, use_left: bool = True) -> bool:
+    def place_cup(self, use_left: bool = None) -> bool:
         """放置咖啡杯。"""
         from rabo_robocap import GalaxeaA1X, GalaxeaG1Gripper, GalaxeaR1LiteTorso
 
+        if use_left is None:
+            use_left = self._last_use_left
         side = '左' if use_left else '右'
         self._node.get_logger().info(f'使用{side}臂放置咖啡杯')
 
