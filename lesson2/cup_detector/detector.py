@@ -28,7 +28,7 @@ _CONFIG_DIR = os.path.join(_DIR, 'config')
 # 杯子类型注册表：名称 → (onnx模型, 标定文件, 默认置信度阈值, x方向补偿量)
 CUP_TYPES = {
     'hot': ('coffe_cup_hot.onnx', 'stereo_calib.yaml', 0.25, 0.0),
-    'ice': ('coffee_cpu_ice.onnx', 'stereo_calib_ice.yaml', 0.05, -0.04),
+    'ice': ('coffee_cpu_ice.onnx', 'stereo_calib_ice.yaml', 0.05, -0.07),
 }
 DEFAULT_CUP_TYPE = 'hot'
 
