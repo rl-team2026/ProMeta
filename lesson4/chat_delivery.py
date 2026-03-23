@@ -230,8 +230,7 @@ class CafeDeliveryBot:
         table_pos = self.points[table_key]
         cup_name = '热咖啡' if self.confirmed_cup_type == 'hot' else '冰咖啡'
 
-        # 记录起始位置
-        start_pose = self.nav.get_pose()
+        home_pos = self.points['home']
 
         # 1. 导航到吧台
         self._send_reply(f'正在前往吧台取{cup_name}...')
@@ -255,11 +254,10 @@ class CafeDeliveryBot:
         self.serve.place_cup()
         time.sleep(1)
 
-        # 5. 返回起始位置
+        # 5. 返回 home
         self._send_reply(f'{cup_name}已送到 {self.confirmed_table} 号桌，请慢用～')
-        print('[Step 5] 返回起始位置')
-        if start_pose[0] is not None:
-            self.nav.nav_to(*start_pose)
+        print('[Step 5] 返回 home')
+        self.nav.nav_to(*home_pos)
 
         self._send_reply('服务完成！祝您用餐愉快！')
         print('\n[OK] 配送完成!')
