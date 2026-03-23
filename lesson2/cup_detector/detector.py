@@ -25,10 +25,10 @@ import onnxruntime as ort
 _DIR = os.path.dirname(os.path.abspath(__file__))
 _CONFIG_DIR = os.path.join(_DIR, 'config')
 
-# 杯子类型注册表：名称 → (onnx模型, 标定文件)
+# 杯子类型注册表：名称 → (onnx模型, 标定文件, 默认置信度阈值)
 CUP_TYPES = {
-    'hot': ('coffe_cup_hot.onnx', 'stereo_calib.yaml'),
-    'ice': ('coffee_cpu_ice.onnx', 'stereo_calib_ice.yaml'),
+    'hot': ('coffe_cup_hot.onnx', 'stereo_calib.yaml', 0.25),
+    'ice': ('coffee_cpu_ice.onnx', 'stereo_calib_ice.yaml', 0.05),
 }
 DEFAULT_CUP_TYPE = 'hot'
 
@@ -57,13 +57,14 @@ class CupDetector:
     """
 
     def __init__(self, cup_type=None, onnx_path=None, calib_path=None,
-                 conf_threshold=0.25):
+                 conf_threshold=None):
         cup_type = cup_type or DEFAULT_CUP_TYPE
         if cup_type not in CUP_TYPES:
             raise ValueError(
                 f'未知杯子类型: {cup_type}，可选: {list(CUP_TYPES.keys())}')
 
-        default_onnx, default_calib = CUP_TYPES[cup_type]
+        default_onnx, default_calib, default_conf = CUP_TYPES[cup_type]
+        conf_threshold = conf_threshold if conf_threshold is not None else default_conf
         onnx_path = onnx_path or os.path.join(_CONFIG_DIR, default_onnx)
         calib_path = calib_path or os.path.join(_CONFIG_DIR, default_calib)
 

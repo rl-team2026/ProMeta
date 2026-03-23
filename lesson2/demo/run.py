@@ -44,7 +44,7 @@ def main():
     print()
 
     # 初始化检测器
-    detector = CupDetector(cup_type='ice', conf_threshold=0.05)
+    detector = CupDetector(cup_type='ice')
 
     # 执行检测
     t0 = time.perf_counter()
