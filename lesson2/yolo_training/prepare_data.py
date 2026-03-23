@@ -30,8 +30,8 @@ VAL_IMG_DIR = os.path.join(DATASET_DIR, 'images', 'val')
 TRAIN_LBL_DIR = os.path.join(DATASET_DIR, 'labels', 'train')
 VAL_LBL_DIR = os.path.join(DATASET_DIR, 'labels', 'val')
 
-SAMPLE_COUNT = 50
-TRAIN_COUNT = 40
+SAMPLE_COUNT = 100
+TRAIN_COUNT = 80
 SEED = 42
 
 
