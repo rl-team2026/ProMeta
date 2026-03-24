@@ -31,7 +31,7 @@ class Config:
 
     # === rabo 仿真话题 ===
     LASER_SCAN_TOPIC = ns + 'tp_lid_6cd712582955befae5d716dca82aca8b'
-    WORLD_ID = 'lesson2/create_positon_img_data/run.py'
+    WORLD_ID = 'ww9f8b86e83c534462a65579d1407dc59f'
     COFFEE_CUP_ID = 'thing_e8122bce-fa41-4f9a-88db-b85189ca46d1'  # Gazebo 中咖啡杯的模型名称
 
     # === 底盘 SDK 配置 ===
