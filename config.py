@@ -15,36 +15,37 @@
 
 import os
 
-# rabo 场景 ID（必须在导入 rabo SDK 之前设置）
-os.environ.setdefault('RDTP_USER_SCENE', '85a7895d-e19e-4f68-bdf1-35c4116f89ec')
-
 # rabo 仿真命名空间（通过环境变量覆盖）
-SIM_NAMESPACE = os.environ.get(
-    'SIM_NAMESPACE', 'gs_ad5c11cca93458950ec62d3c3fc4bde0'
-)
+SIM_NAMESPACE = os.environ.get('ROS2_NAMESPACE', '')
 
-ns = '/' + SIM_NAMESPACE + '/'
+ns = '/' + SIM_NAMESPACE + '/' if SIM_NAMESPACE else '/'  # 确保以 '/' 结尾，方便拼接话题名称
 
 
 class Config:
     """全局配置类。"""
 
     # === rabo 仿真话题 ===
-    LASER_SCAN_TOPIC = ns + 'tp_lid_6cd712582955befae5d716dca82aca8b'
     WORLD_ID = 'ww9f8b86e83c534462a65579d1407dc59f'
     COFFEE_CUP_ID = 'thing_e8122bce-fa41-4f9a-88db-b85189ca46d1'  # Gazebo 中咖啡杯的模型名称
 
-    # === 底盘 SDK 配置 ===
+    # 雷达、相机等传感器话题
+    LASER_SCAN_TOPIC = ns + 'tp_lid_6cd712582955befae5d716dca82aca8b'
+    LEFT_CAM_TOPIC   = ns + 'r79c097_tp_cam_7eb42363ad'
+    RIGHT_CAM_TOPIC  = ns + 'r79c097_tp_cam_d44b157f98'
+    
+    # 机器人组件 ID（用于控制机械臂、底盘等）
     CHASSIS_ROBOT_ID = 're999348215a38fdd48f6bce9ae0c5afc'
+    LEFT_ARM_ID = 'r5902741ad49af8ee10fe3cd8e9379aee'
+    LEFT_GRIPPER_ID = 'r6ea45fbb101f17a397ca75e73f8781b6'
+    RIGHT_ARM_ID = 'r14aa617ed15cd640b291e44bbdde1e7f'
+    RIGHT_GRIPPER_ID = 'r2ecb8bfe9b14a55d28aca540d75f2d85'
+    TORSO_ID = 'r79c097faba19548f47d57a614d803edb'
+
     CHASSIS_MODE     = 'sim'              # 'sim' 或 'real'
 
     # Twist 分解阈值
     ANGULAR_PRIORITY_THRESHOLD = 0.08     # rad/s，超过此值且无线速时旋转
     LINEAR_MIN_THRESHOLD       = 0.01     # m/s，低于此值视为停止
-
-    # === 双目相机话题 ===
-    LEFT_CAM_TOPIC   = ns + 'r79c097_tp_cam_7eb42363ad'
-    RIGHT_CAM_TOPIC  = ns + 'r79c097_tp_cam_d44b157f98'
 
     # === Frame IDs ===
     rabo_BASE_LINK = "base_link"
@@ -60,12 +61,6 @@ class Config:
     LASER_Y = 0.0
     LASER_Z = 0.3                 # 安装位置: 高度 30cm
 
-    # === 机器人组件 ID ===
-    LEFT_ARM_ID = 'r5902741ad49af8ee10fe3cd8e9379aee'
-    LEFT_GRIPPER_ID = 'r6ea45fbb101f17a397ca75e73f8781b6'
-    RIGHT_ARM_ID = 'r14aa617ed15cd640b291e44bbdde1e7f'
-    RIGHT_GRIPPER_ID = 'r2ecb8bfe9b14a55d28aca540d75f2d85'
-    TORSO_ID = 'r79c097faba19548f47d57a614d803edb'
 
     # === 机械臂坐标偏移（底盘中心 → 机械臂原点） ===
     ARM_OFFSET_X = 0.09          # 机械臂比底盘中心靠前 0.09m
