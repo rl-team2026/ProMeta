@@ -116,6 +116,16 @@ sudo apt install ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
 
 ### 测试运行
 
+#### 启动仿真进程
+
+![1774342600672](images/README/1774342600672.png)
+
+#### 开始仿真，打开聊天控件
+
+![1774342772047](images/README/1774342772047.png)
+
+#### 在开环环境中启动控制脚本
+
 ```bash
 source /datavenv/bin/activate
 python /data/cafe_service/lesson4/chat_delivery.py
