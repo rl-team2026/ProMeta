@@ -44,8 +44,6 @@ from serve import Serve
 from rabo_dev_kit import Chat, RemoteControl
 
 # ─── 配置 ───
-REMOTE_ID = 'ccc183c575fbcb30978bd2972a8640c53'
-CHAT_WIDGET_ID = 'd99ab52359014b409d1ef5394d126b29'
 POINTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'points.txt')
 MAP_PATH = os.path.join(ROOT_DIR, 'lesson1', 'maps', 'map.yaml')
 
@@ -124,7 +122,7 @@ class CafeDeliveryBot:
 
         self.llm = Chat(system_prompt=SYSTEM_PROMPT)
         self.rc = RemoteControl(
-            remote_id=REMOTE_ID,
+            remote_id=Config.REMOTE_ID,
             callback=self._on_remote_data,
         )
         self.messages = []
@@ -146,11 +144,11 @@ class CafeDeliveryBot:
             {"table": None, "cup_type": None, "reply": greeting}, ensure_ascii=False)})
 
     def _send_reply(self, text):
-        self.rc.send(CHAT_WIDGET_ID, text)
+        self.rc.send(Config.CHAT_WIDGET_ID, text)
         print(f'机器人: {text}')
 
     def _on_remote_data(self, data):
-        chat_data = data.get(CHAT_WIDGET_ID)
+        chat_data = data.get(Config.CHAT_WIDGET_ID)
         if not chat_data:
             return
         user_input = chat_data.get('value', '').strip()

@@ -302,32 +302,45 @@ cafe_service_robot/
 
 ## 八、快速开始
 
+### 创建仿真场景
+
+1. 浏览器访问 www.rabo.cc
+2. 微信扫码登录（如第一次登录需填写注册信息）
+3. 广场 - 咖啡厅服务机器人 - 复制
+4. 创建开发环境
+5. 我的场景 咖啡厅服务机器人 副本 进入
+6. 创建交互窗口
+7. 关联开发环境 - 进入开发环境
+
 ### 创建 Python 虚拟环境
 
 强烈建议使用 `venv` 隔离项目依赖，避免与系统 Python 或其他项目产生冲突。
 
 ```bash
-# 1. 进入项目目录
-cd cafe_service_robot
 
-# 2. 创建虚拟环境
+# 1. clone 项目
+git clohttps://gitee.com/rabo_case/cafe_service.git
+
+# 2. 安装python虚拟环境
+apt update 
+apt install python3.12-venv
+
+# 3. 创建虚拟环境
 python3 -m venv venv
 
-# 3. 激活虚拟环境
-source venv/bin/activate    # Linux / macOS
-# venv\Scripts\activate     # Windows
-
-# 4. 安装项目依赖
-pip install -r requirements.txt
-```
-
-激活后终端会显示 `(venv)` 前缀，表示当前处于虚拟环境中。之后每次打开新终端都需要重新激活：
-
-```bash
-cd cafe_service_robot
+# 4. 激活虚拟环境。
 source venv/bin/activate
+
+
+# 5. 进入项目目录
+cd cafe_service
+
+
+# 6. 安装项目依赖（使用清华源）
+pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 ```
 
+激活后终端会显示 `(venv)` 前缀，表示当前处于虚拟环境中。之后每次打开新终端都需要重新激活
 退出虚拟环境使用 `deactivate` 命令。
 
 ### ROS2 依赖
@@ -336,8 +349,14 @@ source venv/bin/activate
 # ROS2 Jazzy + Nav2（系统级安装，不在 venv 内）
 sudo apt install ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
     ros-jazzy-slam-toolbox ros-jazzy-teleop-twist-keyboard \
-    ros-jazzy-cv-bridge ros-jazzy-tf2-ros
+    ros-jazzy-cv-bridge ros-jazzy-tf2-ros \
+    ros-jazzy-rabo-robocap-msgs
 ```
+
+### 更新topic & ID 信息
+
+打开 cafe_service/config.py，更新其中的 topic&ID 参数
+
 
 > **注意**：ROS2 包通过 apt 安装在系统级别。如果 venv 中无法 `import rclpy`，创建虚拟环境时加上 `--system-site-packages` 参数以继承系统包：
 >

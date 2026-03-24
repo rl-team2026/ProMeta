@@ -17,16 +17,15 @@ import os
 
 # rabo 仿真命名空间（通过环境变量覆盖）
 SIM_NAMESPACE = os.environ.get('ROS2_NAMESPACE', '')
-
 ns = '/' + SIM_NAMESPACE + '/' if SIM_NAMESPACE else '/'  # 确保以 '/' 结尾，方便拼接话题名称
 
 
 class Config:
     """全局配置类。"""
-
+    # ⬇ ⬇ ⬇ ⬇ ⬇ ⬇ ⬇ ⬇ ⬇ 如下配置需根据真实场景信息修改 ⬇ ⬇ ⬇ ⬇ ⬇ ⬇ ⬇ ⬇ ⬇ #
     # === rabo 仿真话题 ===
     WORLD_ID = 'ww9f8b86e83c534462a65579d1407dc59f'
-    COFFEE_CUP_ID = 'thing_e8122bce-fa41-4f9a-88db-b85189ca46d1'  # Gazebo 中咖啡杯的模型名称
+    COFFEE_CUP_ID = 'thing_e8122bce-fa41-4f9a-88db-b85189ca46d1'
 
     # 雷达、相机等传感器话题
     LASER_SCAN_TOPIC = ns + 'tp_lid_6cd712582955befae5d716dca82aca8b'
@@ -40,6 +39,14 @@ class Config:
     RIGHT_ARM_ID = 'r14aa617ed15cd640b291e44bbdde1e7f'
     RIGHT_GRIPPER_ID = 'r2ecb8bfe9b14a55d28aca540d75f2d85'
     TORSO_ID = 'r79c097faba19548f47d57a614d803edb'
+
+    # 聊天控件 ID
+    REMOTE_ID = 'ccc183c575fbcb30978bd2972a8640c53'
+    CHAT_WIDGET_ID = 'd99ab52359014b409d1ef5394d126b29'
+
+    # ⬆ ⬆ ⬆ ⬆ ⬆ ⬆ ⬆ ⬆ ⬆ 如上配置需根据真实场景信息修改 ⬆ ⬆ ⬆ ⬆ ⬆ ⬆ ⬆ ⬆ ⬆ #
+
+
 
     CHASSIS_MODE     = 'sim'              # 'sim' 或 'real'
 

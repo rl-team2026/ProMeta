@@ -1,7 +1,9 @@
 numpy
 opencv-python
 onnxruntime
-ultralytics
 scipy
 pyyaml
 matplotlib
+rabo_robocap
+rabo-dev-kit
+requests
