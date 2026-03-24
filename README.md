@@ -127,7 +127,7 @@ sudo apt install ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
 #### 在开发环境中启动控制脚本
 
 ```bash
-source /datavenv/bin/activate
+source /data/venv/bin/activate
 python /data/cafe_service/lesson4/chat_delivery.py
 ```
 
