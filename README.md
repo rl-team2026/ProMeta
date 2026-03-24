@@ -115,6 +115,12 @@ source /data/venv/bin/activate
 python /data/cafe_service/lesson4/chat_delivery.py
 ```
 
+#### 相机跟随
+
+在机器人行进过程中，如果你觉得观察机器人要频繁切换视角，可以设置相机跟随一个机器人（推荐跟随底盘），然后通过鼠标右键和滚轮调整一个方便观察的角度，相机就会一直跟拍机器人了。
+
+![1774349332675](images/README/1774349332675.png)
+
 ## 三、项目结构
 
 ```
