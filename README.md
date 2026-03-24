@@ -98,22 +98,6 @@ sudo apt install -y ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
 > python3 -m venv venv --system-site-packages
 > ```
 
-### 更新topic & ID 信息
-
-在左侧文件列表中打开cafe_service/config.py，更新其中的 topic&ID 参数
-
-![1774341122758](images/README/1774341122758.png)
-
-具体操作如下图所示：
-
-![1774341323249](images/README/1774341323249.png)
-
-![1774341487607](images/README/1774341487607.png)
-
-![1774341644677](images/README/1774341644677.png)
-
-![1774341752524](images/README/1774341752524.png)
-
 ### 测试运行
 
 #### 启动仿真进程
@@ -162,3 +146,35 @@ cafe_service_robot/
     ├── chat_delivery.py         #   完整版（对话+送餐）
     └── points.txt               #   导航目标点（吧台+6桌）
 ```
+
+## 后记
+
+作为一个演示案例，这个项目还存在一些明显的不足，可以作为优化的方向。
+
+### 1. 目标识别、定位成功率优待提升
+
+虽然目前的双目视觉方案已经能够实现基本的咖啡杯识别和定位，但在实际操作中仍然存在一定的失败率。未来可以尝试引入更先进的视觉算法（如深度学习目标检测与分割）或者增加多模态传感器（如激光雷达、RGB-D 摄像头）来提升识别的鲁棒性和准确性。
+
+### 2. 自然语言交互可以继续优化
+
+目前机器人虽然可以通过自然语言和顾客进行交流，但是机器人的智商和情商都有很大的进步空间。可以继续优化代码中的提示词和交互流程。也可以，查看rabo文档中关于rabo_dev_kit中的内容，修改调用模型的类型，或者引入其他的LLM API来尝试。
+Anyway，你现在已经有一个完整的开发环境和一个能力不错的机器人，尝试把项目朝着你想要的方向继续迭代吧！
+
+## 附录
+
+### 
+
+1. rabo的使用文档地址：[https://l11ymjc26nn.feishu.cn/wiki/FAatw1mwPiYBBvkJzxccmrEFnGe](https://)
+2. 如何你想在纯原创的场景中使用这个项目，需要更新topic & ID 信息：在左侧文件列表中打开cafe_service/config.py，更新其中的 topic&ID 参数
+
+![1774341122758](images/README/1774341122758.png)
+
+具体操作如下图所示：
+
+![1774341323249](images/README/1774341323249.png)
+
+![1774341487607](images/README/1774341487607.png)
+
+![1774341644677](images/README/1774341644677.png)
+
+![1774341752524](images/README/1774341752524.png)
