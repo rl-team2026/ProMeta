@@ -124,7 +124,7 @@ sudo apt install ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
 
 ![1774342772047](images/README/1774342772047.png)
 
-#### 在开环环境中启动控制脚本
+#### 在开发环境中启动控制脚本
 
 ```bash
 source /datavenv/bin/activate
