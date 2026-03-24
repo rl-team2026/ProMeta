@@ -104,7 +104,7 @@ class TestNode(Node):
         # SetEntityPose 客户端
         self.set_pose_client = self.create_client(
             SetEntityPose,
-            '/world/ww9f8b86e83c534462a65579d1407dc59f/set_pose'
+            '/world/' + Config.WORLD_ID + '/set_pose'
         )
 
         # 主循环定时器：每 3 秒随机移动一次物体
@@ -135,8 +135,7 @@ class TestNode(Node):
 
         req = SetEntityPose.Request()
         req.entity = Entity()
-        # req.entity.name = 'thing_fef4bf36-401d-496f-ad04-b3b4cc6930ce'
-        req.entity.name = 'thing_e8122bce-fa41-4f9a-88db-b85189ca46d1'
+        req.entity.name = Config.COFFEE_CUP_ID
         req.entity.type = 2  # MODEL
         req.pose = Pose()
         req.pose.position = Point(x=a, y=b, z=c)
