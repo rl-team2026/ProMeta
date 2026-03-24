@@ -19,22 +19,23 @@
 
 整个系统由四项核心能力组合而成：**自主导航**、**视觉感知**、**机械臂操作**、**对话交互**。下面逐一介绍每项能力的原理。
 
-
 ---
 
 ## 二、快速开始
 
-### 创建仿真场景
+### 配置仿真场景与开发环境
 
 1. 浏览器访问 www.rabo.cc
 2. 微信扫码登录（如第一次登录需填写注册信息）
 3. 广场 - 咖啡厅服务机器人 - 复制
    ![1774340473762](images/README/1774340473762.png)
-4. 创建开发环境![1774340412812](images/README/1774340412812.png)
-5. 我的场景 咖啡厅服务机器人 副本 进入
+5. 创建开发环境![1774340412812](images/README/1774340412812.png)
+
+   ![1774342200468](images/README/1774342200468.png)
+6. 我的场景 咖啡厅服务机器人 副本 进入
 
    ![1774340546937](images/README/1774340546937.png)
-6. 关联开发环境 - 进入开发环境
+7. 关联开发环境 - 进入开发环境
 
    ![1774340644181](images/README/1774340644181.png)
 
@@ -50,16 +51,14 @@
 
 ![1774340861873](images/README/1774340861873.png)
 
-
-
 接下来的操作我们将在命令行中完成。
 
 强烈建议使用 `venv` 隔离项目依赖，避免与系统 Python 或其他项目产生冲突。
 
 ```bash
 
-# 1. clone 项目
-git clohttps://gitee.com/rabo_case/cafe_service.git
+# 1. clone 控制程序项目
+git clone https://gitee.com/rabo_case/cafe_service.git
 
 # 2. 安装python虚拟环境
 apt update 
@@ -105,8 +104,6 @@ sudo apt install ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
 
 ![1774341122758](images/README/1774341122758.png)
 
-
-
 具体操作如下图所示：
 
 ![1774341323249](images/README/1774341323249.png)
@@ -123,7 +120,6 @@ sudo apt install ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
 source /datavenv/bin/activate
 python /data/cafe_service/lesson4/chat_delivery.py
 ```
-
 
 ## 三、项目结构
 
