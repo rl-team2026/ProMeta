@@ -86,7 +86,7 @@ pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 ```bash
 # ROS2 Jazzy + Nav2（系统级安装，不在 venv 内）
-sudo apt install ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
+sudo apt install -y ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
     ros-jazzy-slam-toolbox ros-jazzy-teleop-twist-keyboard \
     ros-jazzy-cv-bridge ros-jazzy-tf2-ros \
     ros-jazzy-rabo-robocap-msgs
