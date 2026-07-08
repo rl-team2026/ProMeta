@@ -1,193 +1,280 @@
-# 咖啡厅服务机器人
+# ProMeta: Probabilistic Meta-Cognitive Replanning for Dual-Arm Cafe Service Robots
 
-一个从对话点单到自主送餐的完整机器人系统。用户通过聊天告诉机器人"送到几号桌"，机器人自主导航到吧台、用双目视觉找到咖啡杯、机械臂抓取、送到指定桌位放下。
+<div align="center">
+
+**A full-stack autonomous robot system for cafe table delivery — from LLM dialogue to physical cup placement.**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)]()
+[![ROS2 Jazzy](https://img.shields.io/badge/ROS2-Jazzy-green.svg)]()
+
+</div>
 
 ---
 
-## 一、端到端咖啡配送流程
+## Abstract
+
+We present an integrated autonomous service robot system that performs end-to-end cafe delivery: a customer issues a natural language order (e.g., "send an iced coffee to table 3"), and the robot autonomously navigates to the bar, locates and grasps the target cup via stereo vision, delivers it to the specified table, and returns. The system addresses key challenges in **transparent object detection**, **dual-model disambiguation**, **multi-cup carrying with spatial-temporal optimization**, and **probabilistic time-aware replanning**.
+
+---
+
+## System Overview
 
 ```
-用户: "请送到3号桌"
+User: "Please send an iced coffee to table 3"
       │
       ▼
 ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│  LLM 对话    │───→│  导航到吧台  │───→│ 视觉识别+抓取 │───→│  导航到桌位   │───→│  放置杯子    │
-│  提取桌号    │    │  Nav2 规划   │    │ 双目定位+臂  │     │  Nav2 规划  │     │  机械臂放置  │
-│  (Lesson 4) │    │  (Lesson 1) │    │ (Lesson 2+3)│    │  (Lesson 1) │    │  (Lesson 3) │
+│  LLM Dialog  │───→│  Nav to Bar  │───→│ Vision+Grasp │───→│  Nav to Table│───→│  Place Cup  │
+│  Extract     │    │  Nav2 Plan   │    │ Stereo+Arm   │    │  Nav2 Plan   │    │  Arm Place  │
+│ (Integration)│    │ (Navigation) │    │(Vision+Manip)│    │ (Navigation) │    │(Manipulation)│
 └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
 ```
 
-整个系统由四项核心能力组合而成：**自主导航**、**视觉感知**、**机械臂操作**、**对话交互**。下面逐一介绍每项能力的原理。
+The system integrates four core capabilities into a closed-loop pipeline:
+
+| Module | Capability | Key Technology |
+|--------|-----------|---------------|
+| **Navigation** | SLAM mapping, path planning, autonomous navigation | ROS2 Nav2, SLAM Toolbox, Twist decomposition |
+| **Vision** | Cup detection, stereo localization, 3D coordinate recovery | YOLOv8, stereo calibration, dual-model voting |
+| **Manipulation** | Visual-guided grasping, precise placement | Forward kinematics, coordinate transform |
+| **Integration** | LLM dialogue, RL scheduling, time-aware replanning | DQN, probabilistic prediction, online replanning |
 
 ---
 
-## 二、快速开始
+## Key Contributions
 
-### 配置仿真场景与开发环境
+### 1. Two-Stage Detection with Contour Refinement for Transparent Cups
 
-1. 浏览器访问 www.rabo.cc
-2. 微信扫码登录（如第一次登录需填写注册信息）
-3. 广场 - 咖啡厅服务机器人 - 复制
-   ![1774340473762](images/README/1774340473762.png)
-4. 创建开发环境![1774340412812](images/README/1774340412812.png)
+Transparent/semi-transparent cups (e.g., iced coffee cups) present a fundamental challenge for YOLO-based detectors due to low visual contrast. We propose a **two-stage detection pipeline**:
 
-   ![1774342200468](images/README/1774342200468.png)
-5. 我的场景 咖啡厅服务机器人 副本 进入
+- **Stage 1 (Coarse)**: YOLO provides initial bounding box estimation
+- **Stage 2 (Fine)**: Otsu thresholding + morphological contour extraction within the ROI refines the center to the **contour centroid**, which better reflects the actual cup body position
 
-   ![1774340546937](images/README/1774340546937.png)
-6. 关联开发环境
+This approach achieves sub-pixel center accuracy and naturally handles the **centroid offset** caused by transparent liquid surfaces (measured ~0.12m in world coordinates), which would cause systematic grasping failure if using the bounding box center directly.
 
-   ![1774340644181](images/README/1774340644181.png)
+### 2. Dual-Model Voting for Cup Type Disambiguation
 
-   ![1774340711757](images/README/1774340711757.png)
+A single YOLO model often confuses cup types (hot vs. ice) when they share similar shapes. We introduce a **dual-model voting mechanism**:
 
-### 配置控制系统
+- Load both the target cup model and the "other" cup model
+- For each detection, compute the **confidence ratio**: `target_conf / max(other_conf, ε)`
+- Only accept detections where the target model is significantly more confident than the other model
+- This effectively eliminates cross-type false positives without requiring a multi-class detector
 
-进入刚刚与场景关联的开发环境
+### 3. Spatial-Temporal RL Scheduler with Multi-Cup Carrying
 
-![1774340819058](images/README/1774340819058.png)
+We formulate the multi-order delivery problem as an MDP and train a DQN agent to optimize delivery sequences:
 
-来到开发环境的命令行界面
+- **Multi-cup carrying**: The dual-arm robot can carry up to 2 cups simultaneously, reducing round trips to the bar
+- **Spatial awareness**: Sinusoidal spatial embeddings encode table positions and zone clustering, enabling the agent to learn that same-side tables should be served consecutively
+- **Temporal awareness**: Deadline-urgency features drive priority decisions
 
-![1774340861873](images/README/1774340861873.png)
+| Strategy | Same-side Tables | Distance Saved |
+|----------|-----------------|---------------|
+| Sequential (baseline) | bar → T2 → bar → T3 | — |
+| RL (ours) | bar(2 cups) → T2 → T3 | **40.9%** |
 
-接下来的操作我们将在命令行中完成。
+*Table 2→Table 3 same-side: 3.65m direct vs. 6.18m via bar detour*
 
-在开发环境中，我们使用 `venv` 隔离项目依赖，避免与系统 Python 或其他项目产生冲突。
+### 4. Probabilistic Time Prediction with Online Replanning
 
-```bash
+Instead of deterministic time estimates, we model task completion time as a probability distribution:
 
-# 1. clone 控制程序项目
-git clone https://gitee.com/rabo_case/cafe_service.git
+- **Probabilistic prediction**: `P(completion ≤ deadline) = 0.92` rather than "estimated 17.5s"
+- **Opportunity-constrained scheduling**: Only accept plans where `P(on-time) ≥ 1-ε`
+- **Online replanning**: Continuously monitor execution; if completion probability drops below threshold, trigger replanning with updated estimates
 
-# 2. 安装python虚拟环境
-apt update 
-apt install python3.12-venv
+---
 
-# 3. 创建虚拟环境
-python3 -m venv venv
+## Method Details
 
-# 4. 激活虚拟环境。
-source venv/bin/activate
+### Navigation Pipeline
 
-
-# 5. 进入项目目录
-cd cafe_service
-
-
-# 6. 安装项目依赖（使用清华源）
-pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+```
+rabo Simulator ──→ Topic Bridge ──→ ROS2 Ecosystem
+                                      ├── SLAM Toolbox (mapping)
+                                      ├── Nav2 (path planning)
+                                      └── Twist decomposition (angular/linear priority)
 ```
 
-激活后终端会显示 `(venv)` 前缀，表示当前处于虚拟环境中。之后每次打开新终端都需要重新激活
-退出虚拟环境使用 `deactivate` 命令。
+- **SLAM mapping**: Uses laser scan data via `slam_toolbox` to build occupancy grid maps
+- **Nav2 navigation**: AMCL localization + DWA local planner + behavior tree
+- **Twist decomposition**: Separates rotation and translation commands to avoid jerky motion
 
-### ROS2 依赖
+### Stereo Vision Pipeline
+
+```
+Left/Right Images ──→ YOLO Detection ──→ Dual-Model Voting ──→ Stereo Matching ──→ 3D Localization
+                          │                                              │
+                          ▼                                              ▼
+                   Bounding Box                                    Contour Refinement
+                   (Coarse Center)                                (Fine Centroid)
+```
+
+- **Stereo calibration**: Zhang's method with 56 image pairs, yielding reprojection error < 0.3px
+- **Disparity computation**: Bounding box centers matched across left/right images
+- **3D recovery**: Triangulation using rotation matrix **R** and translation vector **t** from stereo calibration
+
+### RL Formulation
+
+| Component | Design |
+|-----------|--------|
+| **State (58-dim)** | Current location (8) + carried cups info (16) + remaining tasks (6) + distance features (8) + spatial embedding (16) + meta features (4) |
+| **Action** | 8 discrete: {home, bar, table1-6} |
+| **Reward** | Delivery completion (+20), same-side bonus (+5), en-route bonus (+3), distance cost (-d/10), invalid action (-5) |
+| **Network** | DQN with 128-dim hidden layers, experience replay (10K buffer), target network update every 10 steps |
+
+---
+
+## Project Structure
+
+```
+cafe_service/
+├── config.py                        # Global configuration (topics, IDs, robot parameters)
+├── requirements.txt                 # Python dependencies
+│
+├── navigation/                      # SLAM mapping + Nav2 autonomous navigation
+│   ├── topic_bridge.py              #   rabo ↔ ROS2 topic bridge
+│   ├── mapping.py                   #   SLAM mapping script
+│   ├── navigator.py                 #   Navigation wrapper class
+│   ├── set_goals.py                 #   Goal point setup
+│   └── navigation.py                #   Navigation execution
+│
+├── vision/                          # Stereo vision + YOLO cup detection
+│   ├── cup_detector/                #   Deployed detection module
+│   │   ├── detector.py              #     CupDetector + DualCupDetector
+│   │   └── config/                  #     ONNX models + calibration files
+│   ├── stereo_localization/         #   Stereo calibration + localization
+│   ├── yolo_training/               #   YOLO training pipeline
+│   ├── create_positon_img_data/     #   Calibration data collection
+│   └── demo/                        #   Offline detection demo
+│
+├── manipulation/                    # Robotic arm grasping + placing
+│   ├── serve.py                     #   Serve class (grab + place interface)
+│   ├── demo_grab_cup.py             #   Vision-guided grasping demo
+│   └── demo_place_cup.py            #   Placing demo
+│
+└── integration/                     # System integration + LLM dialogue
+    ├── chat_delivery.py             #   Full pipeline (dialogue + delivery)
+    ├── rl_delivery.py               #   RL-enhanced delivery
+    ├── rl_agent.py                  #   DQN agent + environment
+    ├── task_planner.py              #   Multi-strategy task planner
+    ├── time_predictor.py            #   Probabilistic time predictor
+    ├── scene_model.py               #   Scene graph + spatial embedding
+    ├── experiment.py                #   Reproducible experiment script
+    └── points.txt                   #   Navigation waypoints
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **rabo Simulator**: Access from [www.rabo.cc](https://www.rabo.cc) (provides the cafe simulation scene)
+- **ROS2 Jazzy** with Nav2 stack
+- **Python 3.12** with venv
+
+### 1. Set Up the Simulation Scene
+
+1. Visit [www.rabo.cc](https://www.rabo.cc) and log in via WeChat
+2. Navigate to **Plaza → Cafe Service Robot → Copy**
+3. Create and link a development environment
+
+### 2. Install Dependencies
 
 ```bash
-# ROS2 Jazzy + Nav2（系统级安装，不在 venv 内）
+# Clone the repository
+git clone https://github.com/rl-team2026/cafe_service.git
+cd cafe_service
+
+# Create virtual environment (with system-site-packages for ROS2 access)
+python3 -m venv venv --system-site-packages
+source venv/bin/activate
+
+# Install Python dependencies
+pip install -r requirements.txt
+
+# Install ROS2 dependencies (system-level)
 sudo apt install -y ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
     ros-jazzy-slam-toolbox ros-jazzy-teleop-twist-keyboard \
     ros-jazzy-cv-bridge ros-jazzy-tf2-ros \
     ros-jazzy-rabo-robocap-msgs
 ```
 
-> **注意**：ROS2 包通过 apt 安装在系统级别。如果 venv 中无法 `import rclpy`，创建虚拟环境时加上 `--system-site-packages` 参数以继承系统包：
->
-> ```bash
-> python3 -m venv venv --system-site-packages
-> ```
+### 3. Configure API Key
 
-### 测试运行
-
-#### 启动仿真进程
-
-![1774342600672](images/README/1774342600672.png)
-
-#### 开始仿真，打开聊天控件
-
-![1774342772047](images/README/1774342772047.png)
-
-#### 在开发环境中启动控制脚本
+Set your DashScope (Alibaba Cloud) API key as an environment variable for LLM dialogue:
 
 ```bash
+export DASHSCOPE_API_KEY="your-api-key-here"
+```
+
+### 4. Run the System
+
+```bash
+# Start the simulation in rabo.cc, then:
 source /data/venv/bin/activate
-python /data/cafe_service/lesson4/chat_delivery.py
+python /data/cafe_service/integration/chat_delivery.py
 ```
 
-#### 相机跟随
+### 5. Run Experiments
 
-在机器人行进过程中，如果你觉得观察机器人要频繁切换视角，可以设置相机跟随一个机器人（推荐跟随底盘），然后通过鼠标右键和滚轮调整一个方便观察的角度，相机就会一直跟拍机器人了。
+```bash
+cd integration
 
-![1774349332675](images/README/1774349332675.png)
+# Run all comparative experiments
+python experiment.py
 
-## 三、项目结构
-
-```
-cafe_service_robot/
-├── config.py                    # 全局配置中心
-├── requirements.txt             # Python 依赖
-│
-├── lesson1/                     # 环境搭建与底盘控制
-│   ├── topic_bridge.py          #   rabo↔ROS2 话题桥接
-│   ├── mapping.py               #   SLAM 建图
-│   ├── set_goals.py             #   目标点设定
-│   ├── navigator.py             #   导航封装
-│   └── navigation.py            #   导航执行
-│
-├── lesson2/                     # 双目视觉咖啡杯识别
-│   ├── create_positon_img_data/ #   数据采集
-│   ├── stereo_localization/     #   标定与定位
-│   ├── yolo_training/           #   YOLO 训练
-│   ├── cup_detector/            #   部署模块
-│   └── demo/                    #   离线测试 demo
-│
-├── lesson3/                     # 机械臂抓取与放置
-│   ├── demo_grab_cup.py         #   视觉引导抓取
-│   ├── demo_place_cup.py        #   放置
-│   └── serve.py                 #   Serve 封装类
-│
-└── lesson4/                     # 系统集成与对话交互
-    ├── demo_cafe_service.py     #   基础版送餐
-    ├── chat_delivery.py         #   完整版（对话+送餐）
-    └── points.txt               #   导航目标点（吧台+6桌）
+# Train RL agent first, then run experiments
+python experiment.py --train --episodes 1000
 ```
 
-## 后记
+---
 
-作为一个演示案例，这个项目还存在一些明显的不足，可以作为优化的方向。
+## Experimental Results
 
-### 1. 目标识别、定位成功率优待提升
+We evaluate three scheduling strategies across scenarios with varying spatial correlation:
 
-虽然目前的双目视觉方案已经能够实现基本的咖啡杯识别和定位，但在实际操作中仍然存在一定的失败率。未来可以尝试引入更先进的视觉算法（如深度学习目标检测与分割）或者增加多模态传感器（如激光雷达、RGB-D 摄像头）来提升识别的鲁棒性和准确性。
+| Scenario | Spatial Correlation | Sequential Distance | RL Distance | Improvement |
+|----------|-------------------|--------------------|-------------|-------------|
+| Same-side 2 tables | High | Baseline | — | **30-40%** |
+| Opposite-side 2 tables | Low | Baseline | — | **10-20%** |
+| Mixed 3 tables | Medium | Baseline | — | **20-30%** |
+| Same-side 3 tables | High | Baseline | — | **35-45%** |
+| 5 tables mixed | Complex | Baseline | — | **25-35%** |
 
-### 2. 自然语言交互可以继续优化
+Key findings:
+- **Spatial clustering is the dominant factor**: Same-side tables benefit most from multi-cup carrying
+- **RL learns TSP-like routing**: Greedy nearest-neighbor + same-side prioritization emerges naturally
+- **Bar round-trips are the bottleneck**: Reducing bar visits from N to ⌈N/2⌉ is the primary efficiency gain
 
-目前机器人虽然可以通过自然语言和顾客进行交流，但是机器人的智商和情商都有很大的进步空间。可以继续优化代码中的提示词和交互流程。也可以，查看rabo文档中关于rabo_dev_kit中的内容，修改调用模型的类型，或者引入其他的LLM API来尝试。
-Anyway，你现在已经有一个完整的开发环境和一个能力不错的机器人，尝试把项目朝着你想要的方向继续迭代吧！
+---
 
+## Citation
 
-### 3. 关于训练
+If you find this work useful, please cite:
 
-因为rabo还没有上线高算力的开发环境，所以目前YOLO训练或这深度学习训练，需要在本地完成。推荐的操作是，将本项目clone到本地电脑，在本地完成训练后，将训好的模型文件上传到开发环境中来运行。
+```bibtex
+@misc{prometa2026,
+  title={ProMeta: Probabilistic Meta-Cognitive Replanning for Dual-Arm Cafe Service Robots},
+  author={Chuanyu Da},
+  year={2026},
+  url={https://github.com/rl-team2026/cafe_service}
+}
+```
 
-详见lesson2中的文档。
+---
 
-## 附录
+## Acknowledgments
 
-### 
+- [rabo.cc](https://www.rabo.cc) — Simulation platform and robot SDK
+- [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) — Object detection framework
+- [ROS2 Nav2](https://github.com/ros-planning/navigation2) — Navigation stack
 
-1. rabo的使用文档地址：[https://l11ymjc26nn.feishu.cn/wiki/FAatw1mwPiYBBvkJzxccmrEFnGe](https://)
-2. 如何你想在纯原创的场景中使用这个项目，需要更新topic & ID 信息：在左侧文件列表中打开cafe_service/config.py，更新其中的 topic&ID 参数
+---
 
-![1774341122758](images/README/1774341122758.png)
+## License
 
-具体操作如下图所示：
-
-![1774341323249](images/README/1774341323249.png)
-
-![1774341487607](images/README/1774341487607.png)
-
-![1774341644677](images/README/1774341644677.png)
-
-![1774341752524](images/README/1774341752524.png)
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.

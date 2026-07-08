@@ -7,3 +7,5 @@ matplotlib
 rabo_robocap
 rabo-dev-kit
 requests
+torch
+gymnasium

@@ -19,6 +19,12 @@ import os
 SIM_NAMESPACE = os.environ.get('ROS2_NAMESPACE', '')
 ns = '/' + SIM_NAMESPACE + '/' if SIM_NAMESPACE else '/'  # 确保以 '/' 结尾，方便拼接话题名称
 
+# 阿里云百炼 API Key（用于 rabo_dev_kit.Chat 模块）
+# 优先从环境变量读取，若未设置则使用下方默认值
+DASHSCOPE_API_KEY = os.environ.get('DASHSCOPE_API_KEY', '')
+if DASHSCOPE_API_KEY:
+    os.environ['DASHSCOPE_API_KEY'] = DASHSCOPE_API_KEY
+
 
 class Config:
     """全局配置类。"""
@@ -74,3 +80,18 @@ class Config:
     ARM_OFFSET_Y = 0.335          # 机械臂在底盘中心左右侧 0.335m
     ARM_OFFSET_Z = 0.985         # 机械臂底座高度 0.985m
     GRIPPER_LENGTH = -0.02         # 夹爪长度补偿
+
+    # === RL 智能体配置 ===
+    RL_STATE_DIM = 43             # 状态向量维度
+    RL_ACTION_DIM = 8             # 动作空间维度 (8个位置)
+    RL_HIDDEN_DIM = 128           # DQN 隐藏层维度
+    RL_LEARNING_RATE = 1e-3       # 学习率
+    RL_GAMMA = 0.95               # 折扣因子
+    RL_EPSILON_START = 1.0        # 初始探索率
+    RL_EPSILON_END = 0.05         # 最终探索率
+    RL_EPSILON_DECAY = 200        # 探索率衰减步数
+    RL_BUFFER_CAPACITY = 10000    # 经验回放缓冲区大小
+    RL_BATCH_SIZE = 64            # 训练批大小
+    RL_TARGET_UPDATE = 10         # 目标网络更新频率
+    RL_MAX_STEPS = 50             # 每回合最大步数
+    RL_TRAIN_EPISODES = 500       # 训练回合数

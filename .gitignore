@@ -1,6 +1,58 @@
-/video
+# ========== 系统与编辑器 ==========
 .DS_Store
 .~*
 .claude/
-__pycache__/
+.vscode/
+.idea/
+*~
 
+# ========== Python ==========
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+env/
+
+# ========== 视频文件 ==========
+/video/
+
+# ========== 模型权重文件（体积过大，不上传到 GitHub） ==========
+# DQN 模型权重
+*.pth
+# YOLO 训练权重
+*.pt
+
+# ========== ONNX 模型文件 ==========
+# 体积较大，用户应自行训练或从 releases 下载
+*.onnx
+
+# ========== 训练数据集与产物 ==========
+# YOLO 训练数据集图片
+vision/yolo_training/dataset/images/
+vision/yolo_training/dataset/labels/
+vision/yolo_training/dataset/*.cache
+# YOLO 训练输出（runs 目录含训练曲线、验证结果等）
+vision/yolo_training/runs/
+# 标定数据采集图片
+vision/create_positon_img_data/
+
+# ========== 实验与日志文件 ==========
+integration/experiment_*.json
+integration/nav_record.json
+integration/time_history.json
+integration/cafe_dqn_model_training_history.json
+integration/points.txt
+
+# ========== 论文生成临时文件 ==========
+Paper/scan_*.py
+Paper/scan_*.txt
+Paper/run_output.txt
+
+# ========== 地图文件（含场景特定信息） ==========
+# 如需共享地图，取消下方注释
+# navigation/maps/
