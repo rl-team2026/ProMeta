@@ -78,8 +78,9 @@ class SubTaskStats:
     def update(self, value: float):
         self.samples.append(value)
         self.count = len(self.samples)
-        self.mean = np.mean(self.samples)
-        self.std = np.std(self.samples) if self.count > 1 else 0.0
+        self.mean = float(np.mean(self.samples))
+        self.std = (float(np.std(self.samples, ddof=1))
+                    if self.count > 1 else 0.0)
         self.min_val = min(self.samples)
         self.max_val = max(self.samples)
 
@@ -375,17 +376,37 @@ class TimePredictor:
         单次采样时添加默认不确定性 (std = mean × 20%), 避免概率调度退化为确定性。
         """
         key = self._make_key(action, from_loc, to_loc)
-        stats = self._stats.get(key)
+        route_stats = self._stats.get(key)
+        action_stats = self._stats.get(f'{action}:*')
 
-        if stats and stats.count >= 1:
-            mean = stats.mean
-            # 单次/少量采样: 使用默认不确定性
-            if stats.count < 3:
-                std = mean * self.DEFAULT_NAV_STD_RATIO
-            else:
-                # 3次以上: 使用实际标准差, 但不低于均值的10%
-                std = max(stats.std, mean * 0.1)
-            return mean, std
+        if route_stats and route_stats.count >= 3:
+            return route_stats.mean, max(route_stats.std,
+                                         route_stats.mean * 0.1)
+
+        if action == 'navigate' and distance is not None and distance > 0:
+            time_per_meter = np.asarray([
+                record.duration / record.distance
+                for record in self._all_records
+                if (record.action == 'navigate' and record.duration > 0
+                    and record.distance > 0)
+            ], dtype=float)
+            if len(time_per_meter) >= 3:
+                median_rate = float(np.median(time_per_meter))
+                mad = float(np.median(np.abs(time_per_meter - median_rate)))
+                robust_std = 1.4826 * mad
+                if robust_std < 1e-6:
+                    robust_std = float(np.std(time_per_meter, ddof=1))
+                mean = distance * median_rate
+                std = max(distance * robust_std, mean * 0.1)
+                return mean, std
+
+        if action_stats and action_stats.count >= 3:
+            return action_stats.mean, max(action_stats.std,
+                                          action_stats.mean * 0.1)
+
+        if route_stats and route_stats.count >= 1:
+            mean = route_stats.mean
+            return mean, mean * self.DEFAULT_NAV_STD_RATIO
 
         # 先验估计
         if action == 'navigate':
@@ -603,30 +624,40 @@ class TimePredictor:
             json.dump(data, f, ensure_ascii=False, indent=2)
 
     def load_history(self, path: str):
-        """加载历史数据。"""
+        """Load records and rebuild all statistics from the raw samples."""
         if not os.path.exists(path):
             return
         with open(path, 'r', encoding='utf-8') as f:
             data = json.load(f)
 
-        for key, stats_dict in data.get('stats', {}).items():
-            stats = SubTaskStats()
-            stats.mean = stats_dict.get('mean', 0)
-            stats.std = stats_dict.get('std', 0)
-            stats.min_val = stats_dict.get('min', 0)
-            stats.max_val = stats_dict.get('max', 0)
-            stats.count = stats_dict.get('count', 0)
-            self._stats[key] = stats
-
-        for rec in data.get('records', []):
-            self._all_records.append(SubTaskRecord(
+        self._stats = defaultdict(SubTaskStats)
+        self._all_records = []
+        raw_records = data.get('records', [])
+        for rec in raw_records:
+            record = SubTaskRecord(
                 action=rec['action'],
                 from_loc=rec['from_loc'],
                 to_loc=rec['to_loc'],
                 duration=rec['duration'],
                 distance=rec.get('distance', 0),
                 timestamp=rec.get('timestamp', 0),
-            ))
+            )
+            self._all_records.append(record)
+            self._stats[self._make_key(
+                record.action, record.from_loc, record.to_loc)].update(
+                    record.duration)
+            self._stats[f'{record.action}:*'].update(record.duration)
+
+        # Legacy files may contain summaries but no retained raw records.
+        if not raw_records:
+            for key, stats_dict in data.get('stats', {}).items():
+                stats = SubTaskStats()
+                stats.mean = float(stats_dict.get('mean', 0))
+                stats.std = float(stats_dict.get('std', 0))
+                stats.min_val = float(stats_dict.get('min', 0))
+                stats.max_val = float(stats_dict.get('max', 0))
+                stats.count = int(stats_dict.get('count', 0))
+                self._stats[key] = stats
 
         print(f'[TimePredictor] 已加载 {len(self._all_records)} 条历史记录, '
               f'{len(self._stats)} 个统计项')

@@ -1,0 +1,6106 @@
+{
+  "metadata": {
+    "seed": 20260720,
+    "missions_per_regime": 500,
+    "regimes": [
+      {
+        "name": "nominal",
+        "task_min": 4,
+        "task_max": 6,
+        "release_window": 45.0,
+        "deadline_low": 32.0,
+        "deadline_high": 72.0,
+        "nav_scale": 1.0,
+        "service_scale": 1.0,
+        "duration_cv": 0.1,
+        "blocked_edge": false
+      },
+      {
+        "name": "heavy_load",
+        "task_min": 6,
+        "task_max": 6,
+        "release_window": 18.0,
+        "deadline_low": 24.0,
+        "deadline_high": 55.0,
+        "nav_scale": 1.0,
+        "service_scale": 1.0,
+        "duration_cv": 0.12,
+        "blocked_edge": false
+      },
+      {
+        "name": "navigation_shift",
+        "task_min": 4,
+        "task_max": 6,
+        "release_window": 40.0,
+        "deadline_low": 30.0,
+        "deadline_high": 68.0,
+        "nav_scale": 1.35,
+        "service_scale": 1.0,
+        "duration_cv": 0.14,
+        "blocked_edge": false
+      },
+      {
+        "name": "service_shift",
+        "task_min": 4,
+        "task_max": 6,
+        "release_window": 40.0,
+        "deadline_low": 30.0,
+        "deadline_high": 68.0,
+        "nav_scale": 1.0,
+        "service_scale": 1.5,
+        "duration_cv": 0.14,
+        "blocked_edge": false
+      },
+      {
+        "name": "blocked_route",
+        "task_min": 4,
+        "task_max": 6,
+        "release_window": 35.0,
+        "deadline_low": 28.0,
+        "deadline_high": 64.0,
+        "nav_scale": 1.1,
+        "service_scale": 1.1,
+        "duration_cv": 0.16,
+        "blocked_edge": true
+      },
+      {
+        "name": "mixed_shift",
+        "task_min": 5,
+        "task_max": 6,
+        "release_window": 25.0,
+        "deadline_low": 24.0,
+        "deadline_high": 58.0,
+        "nav_scale": 1.25,
+        "service_scale": 1.35,
+        "duration_cv": 0.2,
+        "blocked_edge": false
+      }
+    ],
+    "policies": {
+      "fcfs_single": {
+        "kind": "fcfs",
+        "capacity": 1,
+        "adaptive": false
+      },
+      "spatial_greedy": {
+        "kind": "spatial",
+        "capacity": 2,
+        "adaptive": false
+      },
+      "edf": {
+        "kind": "edf",
+        "capacity": 2,
+        "adaptive": false
+      },
+      "deterministic_rh": {
+        "kind": "deterministic",
+        "capacity": 2,
+        "adaptive": false
+      },
+      "deterministic_adaptive": {
+        "kind": "deterministic",
+        "capacity": 2,
+        "adaptive": true
+      },
+      "prometa_fixed": {
+        "kind": "probabilistic",
+        "capacity": 2,
+        "adaptive": false
+      },
+      "prometa": {
+        "kind": "probabilistic",
+        "capacity": 2,
+        "adaptive": true
+      },
+      "prometa_single": {
+        "kind": "probabilistic",
+        "capacity": 1,
+        "adaptive": true
+      }
+    },
+    "evidence_type": "controlled_event_driven_simulation",
+    "paired_realizations": true
+  },
+  "summary_by_regime": {
+    "nominal": {
+      "fcfs_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.40841683366733467,
+        "mission_on_time_rate": 0.012,
+        "on_time_priority_utility": {
+          "mean": 0.4289677933177933,
+          "std": 0.1918172448938326,
+          "ci95": 0.016813522834501896
+        },
+        "distance": {
+          "mean": 52.86297112430714,
+          "std": 7.9400157180662125,
+          "ci95": 0.6959730636101039
+        },
+        "elapsed_time": {
+          "mean": 209.20500080374705,
+          "std": 32.029111936285425,
+          "ci95": 2.8074754447005774
+        },
+        "trips": {
+          "mean": 4.99,
+          "std": 0.8019890103645378,
+          "ci95": 0.07029743621980929
+        },
+        "calibration": {
+          "count": 2495,
+          "brier": 0.010364241962752992,
+          "ece": 0.008338826790477946,
+          "nll": 0.03418873355705852,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1399,
+              "confidence": 0.0020999402531893447,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 24,
+              "confidence": 0.1415482765339273,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 13,
+              "confidence": 0.26155993856060666,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 22,
+              "confidence": 0.3520254712204976,
+              "accuracy": 0.36363636363636365
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 18,
+              "confidence": 0.45026653194547145,
+              "accuracy": 0.5555555555555556
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 18,
+              "confidence": 0.5522757733589985,
+              "accuracy": 0.6666666666666666
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 18,
+              "confidence": 0.6570130879849041,
+              "accuracy": 0.7222222222222222
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 20,
+              "confidence": 0.7458106716933955,
+              "accuracy": 0.85
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 34,
+              "confidence": 0.8526449072773117,
+              "accuracy": 0.9117647058823529
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 929,
+              "confidence": 0.9972090244162706,
+              "accuracy": 0.9989235737351991
+            }
+          ]
+        }
+      },
+      "spatial_greedy": {
+        "missions": 500,
+        "task_on_time_rate": 0.5851703406813628,
+        "mission_on_time_rate": 0.07,
+        "on_time_priority_utility": {
+          "mean": 0.5991739371739373,
+          "std": 0.20654331395889972,
+          "ci95": 0.018104319700159095
+        },
+        "distance": {
+          "mean": 43.19180713518431,
+          "std": 6.327320520972503,
+          "ci95": 0.5546140969726969
+        },
+        "elapsed_time": {
+          "mean": 177.07054390186659,
+          "std": 25.85321803386591,
+          "ci95": 2.266134476065227
+        },
+        "trips": {
+          "mean": 2.674,
+          "std": 0.4692167182201788,
+          "ci95": 0.04112865874229161
+        },
+        "calibration": {
+          "count": 2495,
+          "brier": 0.010703507846879538,
+          "ece": 0.01014621424797049,
+          "nll": 0.0366838727279207,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 940,
+              "confidence": 0.003450744303031971,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 34,
+              "confidence": 0.15005393630343847,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 26,
+              "confidence": 0.2490401769053017,
+              "accuracy": 0.15384615384615385
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 12,
+              "confidence": 0.3492393907618163,
+              "accuracy": 0.3333333333333333
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 19,
+              "confidence": 0.4368131393054748,
+              "accuracy": 0.42105263157894735
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 15,
+              "confidence": 0.5620785914303605,
+              "accuracy": 0.4
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 23,
+              "confidence": 0.6504390936688648,
+              "accuracy": 0.8260869565217391
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 25,
+              "confidence": 0.7497018988650447,
+              "accuracy": 0.84
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 35,
+              "confidence": 0.859132974215879,
+              "accuracy": 0.9428571428571428
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1366,
+              "confidence": 0.9975512254859839,
+              "accuracy": 0.9992679355783309
+            }
+          ]
+        }
+      },
+      "edf": {
+        "missions": 500,
+        "task_on_time_rate": 0.5002004008016032,
+        "mission_on_time_rate": 0.088,
+        "on_time_priority_utility": {
+          "mean": 0.5287308635808635,
+          "std": 0.22923918586473313,
+          "ci95": 0.020093700585849885
+        },
+        "distance": {
+          "mean": 44.41806388647371,
+          "std": 6.85989450609114,
+          "ci95": 0.6012962650166076
+        },
+        "elapsed_time": {
+          "mean": 181.1222917280383,
+          "std": 27.844100632280238,
+          "ci95": 2.4406430300160404
+        },
+        "trips": {
+          "mean": 2.674,
+          "std": 0.4692167182201788,
+          "ci95": 0.04112865874229161
+        },
+        "calibration": {
+          "count": 2495,
+          "brier": 0.013560837138408072,
+          "ece": 0.011387914949225817,
+          "nll": 0.045482062910442385,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1136,
+              "confidence": 0.003072039181799517,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 38,
+              "confidence": 0.15267856559545745,
+              "accuracy": 0.02631578947368421
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 31,
+              "confidence": 0.24675872545598035,
+              "accuracy": 0.1935483870967742
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 22,
+              "confidence": 0.3448261306959465,
+              "accuracy": 0.18181818181818182
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 13,
+              "confidence": 0.4561017052938809,
+              "accuracy": 0.6923076923076923
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 18,
+              "confidence": 0.5638735459894894,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 29,
+              "confidence": 0.6483205487649912,
+              "accuracy": 0.7241379310344828
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 30,
+              "confidence": 0.7419135808400772,
+              "accuracy": 0.8
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 37,
+              "confidence": 0.8442503945221117,
+              "accuracy": 0.918918918918919
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1141,
+              "confidence": 0.9956519748392327,
+              "accuracy": 0.9991235758106923
+            }
+          ]
+        }
+      },
+      "deterministic_rh": {
+        "missions": 500,
+        "task_on_time_rate": 0.6448897795591182,
+        "mission_on_time_rate": 0.08,
+        "on_time_priority_utility": {
+          "mean": 0.7008766955266956,
+          "std": 0.17987861498265612,
+          "ci95": 0.015767055783349464
+        },
+        "distance": {
+          "mean": 43.7819110020456,
+          "std": 6.422824102187492,
+          "ci95": 0.5629853549605992
+        },
+        "elapsed_time": {
+          "mean": 179.04110318955063,
+          "std": 26.474751671250935,
+          "ci95": 2.3206143014342557
+        },
+        "trips": {
+          "mean": 2.894,
+          "std": 0.6160544181256916,
+          "ci95": 0.05399955062531049
+        },
+        "calibration": {
+          "count": 2495,
+          "brier": 0.015763865316653948,
+          "ece": 0.017766510509557906,
+          "nll": 0.05410734530201156,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 817,
+              "confidence": 0.0013169757433342977,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 13,
+              "confidence": 0.15012197311183317,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 4,
+              "confidence": 0.23265720896142225,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 10,
+              "confidence": 0.3629416048119546,
+              "accuracy": 0.1
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 3,
+              "confidence": 0.4066155169487935,
+              "accuracy": 1.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 52,
+              "confidence": 0.5556385267104725,
+              "accuracy": 0.6153846153846154
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 59,
+              "confidence": 0.6543989724537282,
+              "accuracy": 0.7627118644067796
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 63,
+              "confidence": 0.7444922652158417,
+              "accuracy": 0.9206349206349206
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 86,
+              "confidence": 0.8540832130416114,
+              "accuracy": 0.9767441860465116
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1388,
+              "confidence": 0.995088903206512,
+              "accuracy": 0.9985590778097982
+            }
+          ]
+        }
+      },
+      "deterministic_adaptive": {
+        "missions": 500,
+        "task_on_time_rate": 0.6408817635270541,
+        "mission_on_time_rate": 0.08,
+        "on_time_priority_utility": {
+          "mean": 0.698768598068598,
+          "std": 0.17901988547167486,
+          "ci95": 0.015691784822964565
+        },
+        "distance": {
+          "mean": 43.81228210666805,
+          "std": 6.432735378585435,
+          "ci95": 0.5638541166411671
+        },
+        "elapsed_time": {
+          "mean": 179.07145559917745,
+          "std": 26.287914609649842,
+          "ci95": 2.304237310912366
+        },
+        "trips": {
+          "mean": 2.898,
+          "std": 0.6134726541540296,
+          "ci95": 0.053773249035404654
+        },
+        "calibration": {
+          "count": 2495,
+          "brier": 0.017933837470276725,
+          "ece": 0.014604493631740847,
+          "nll": 0.059340932381575055,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 813,
+              "confidence": 0.0010601465497665308,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 15,
+              "confidence": 0.1609542934747065,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 5,
+              "confidence": 0.2522051379372837,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 9,
+              "confidence": 0.3645835487788993,
+              "accuracy": 0.2222222222222222
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 8,
+              "confidence": 0.45645922291022073,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 58,
+              "confidence": 0.5471480161402258,
+              "accuracy": 0.5689655172413793
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 58,
+              "confidence": 0.6511317820210852,
+              "accuracy": 0.8103448275862069
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 69,
+              "confidence": 0.7471979053358779,
+              "accuracy": 0.8405797101449275
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 77,
+              "confidence": 0.8589016933184037,
+              "accuracy": 0.948051948051948
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1383,
+              "confidence": 0.9946032477471102,
+              "accuracy": 0.9992769342010123
+            }
+          ]
+        }
+      },
+      "prometa_fixed": {
+        "missions": 500,
+        "task_on_time_rate": 0.655310621242485,
+        "mission_on_time_rate": 0.082,
+        "on_time_priority_utility": {
+          "mean": 0.714786358086358,
+          "std": 0.16831560204314566,
+          "ci95": 0.014753513011417226
+        },
+        "distance": {
+          "mean": 45.152714960724694,
+          "std": 6.8654376427443955,
+          "ci95": 0.6017821423669254
+        },
+        "elapsed_time": {
+          "mean": 183.59308450082787,
+          "std": 27.761167140751052,
+          "ci95": 2.4333735889689505
+        },
+        "trips": {
+          "mean": 3.156,
+          "std": 0.6422530482262516,
+          "ci95": 0.05629596180394169
+        },
+        "calibration": {
+          "count": 2495,
+          "brier": 0.009606927972186433,
+          "ece": 0.013954412376746446,
+          "nll": 0.03498471537634744,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 789,
+              "confidence": 0.0016767125892260693,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 20,
+              "confidence": 0.13992803387182523,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 18,
+              "confidence": 0.24783422462448332,
+              "accuracy": 0.1111111111111111
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 13,
+              "confidence": 0.34938589354845406,
+              "accuracy": 0.23076923076923078
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 13,
+              "confidence": 0.42095736559047264,
+              "accuracy": 0.5384615384615384
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 16,
+              "confidence": 0.5623224662853854,
+              "accuracy": 0.375
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 29,
+              "confidence": 0.6500332693915002,
+              "accuracy": 0.8275862068965517
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 22,
+              "confidence": 0.7480993605478198,
+              "accuracy": 1.0
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 62,
+              "confidence": 0.8560948901627518,
+              "accuracy": 0.967741935483871
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1513,
+              "confidence": 0.9956681695063568,
+              "accuracy": 0.998678122934567
+            }
+          ]
+        }
+      },
+      "prometa": {
+        "missions": 500,
+        "task_on_time_rate": 0.6549098196392785,
+        "mission_on_time_rate": 0.082,
+        "on_time_priority_utility": {
+          "mean": 0.7145012210012209,
+          "std": 0.16813249954843787,
+          "ci95": 0.014737463370116582
+        },
+        "distance": {
+          "mean": 45.19160090691315,
+          "std": 6.879481855265144,
+          "ci95": 0.6030131718712899
+        },
+        "elapsed_time": {
+          "mean": 183.62649911832727,
+          "std": 27.77753074318956,
+          "ci95": 2.4348079219633947
+        },
+        "trips": {
+          "mean": 3.162,
+          "std": 0.6516173803857919,
+          "ci95": 0.05711678170822837
+        },
+        "calibration": {
+          "count": 2495,
+          "brier": 0.01102040781439694,
+          "ece": 0.010407230462453237,
+          "nll": 0.038690646336696013,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 792,
+              "confidence": 0.002039904711253304,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 17,
+              "confidence": 0.15125248538954467,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 12,
+              "confidence": 0.2554671854773478,
+              "accuracy": 0.25
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 14,
+              "confidence": 0.34110928680593305,
+              "accuracy": 0.21428571428571427
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 15,
+              "confidence": 0.45134951733309564,
+              "accuracy": 0.4
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 23,
+              "confidence": 0.5490099564381731,
+              "accuracy": 0.5652173913043478
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 24,
+              "confidence": 0.6551159924443712,
+              "accuracy": 0.75
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 35,
+              "confidence": 0.7505929946293085,
+              "accuracy": 0.8857142857142857
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 60,
+              "confidence": 0.854738217613474,
+              "accuracy": 0.9833333333333333
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1503,
+              "confidence": 0.9959595310010276,
+              "accuracy": 0.9986693280106453
+            }
+          ]
+        }
+      },
+      "prometa_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.5823647294589178,
+        "mission_on_time_rate": 0.018,
+        "on_time_priority_utility": {
+          "mean": 0.6786885836385836,
+          "std": 0.12037331550336118,
+          "ci95": 0.01055118631278776
+        },
+        "distance": {
+          "mean": 52.9554590832967,
+          "std": 8.005221904180315,
+          "ci95": 0.7016886378265257
+        },
+        "elapsed_time": {
+          "mean": 209.68994256212093,
+          "std": 32.178921678292035,
+          "ci95": 2.820606847559862
+        },
+        "trips": {
+          "mean": 4.99,
+          "std": 0.8019890103645378,
+          "ci95": 0.07029743621980929
+        },
+        "calibration": {
+          "count": 2495,
+          "brier": 0.006370609755370168,
+          "ece": 0.006924777681596427,
+          "nll": 0.0224630016456313,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1001,
+              "confidence": 0.0014646423129837179,
+              "accuracy": 0.000999000999000999
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 13,
+              "confidence": 0.14873739168265027,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 10,
+              "confidence": 0.2586001882034777,
+              "accuracy": 0.1
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 7,
+              "confidence": 0.33858644877111377,
+              "accuracy": 0.2857142857142857
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 6,
+              "confidence": 0.4567035204358829,
+              "accuracy": 0.6666666666666666
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 11,
+              "confidence": 0.5649128394337942,
+              "accuracy": 0.5454545454545454
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 15,
+              "confidence": 0.651520509400662,
+              "accuracy": 0.7333333333333333
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 28,
+              "confidence": 0.7460761801458647,
+              "accuracy": 0.8928571428571429
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 27,
+              "confidence": 0.8606798339252341,
+              "accuracy": 0.9629629629629629
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1377,
+              "confidence": 0.9975679038962249,
+              "accuracy": 1.0
+            }
+          ]
+        }
+      }
+    },
+    "heavy_load": {
+      "fcfs_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.22333333333333333,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.22191680541680542,
+          "std": 0.10511672958147468,
+          "ci95": 0.009213887594332303
+        },
+        "distance": {
+          "mean": 61.8796536901012,
+          "std": 1.4932904298406755,
+          "ci95": 0.13089267732192633
+        },
+        "elapsed_time": {
+          "mean": 246.56797620378964,
+          "std": 8.924726486949478,
+          "ci95": 0.7822867681321474
+        },
+        "trips": {
+          "mean": 6.0,
+          "std": 0.0,
+          "ci95": 0.0
+        },
+        "calibration": {
+          "count": 3000,
+          "brier": 0.005938893408799183,
+          "ece": 0.0058691598674083635,
+          "nll": 0.019857617620920122,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 2268,
+              "confidence": 0.0012895895897129543,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 14,
+              "confidence": 0.13946717315427323,
+              "accuracy": 0.07142857142857142
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 18,
+              "confidence": 0.25948254900721435,
+              "accuracy": 0.2222222222222222
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 12,
+              "confidence": 0.3437846585160745,
+              "accuracy": 0.08333333333333333
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 15,
+              "confidence": 0.44053858839242716,
+              "accuracy": 0.26666666666666666
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 13,
+              "confidence": 0.5603383406385278,
+              "accuracy": 0.46153846153846156
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 14,
+              "confidence": 0.6509060216093167,
+              "accuracy": 0.6428571428571429
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 10,
+              "confidence": 0.7343823659519418,
+              "accuracy": 1.0
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 18,
+              "confidence": 0.8565738803067908,
+              "accuracy": 0.9444444444444444
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 618,
+              "confidence": 0.9972636890734669,
+              "accuracy": 1.0
+            }
+          ]
+        }
+      },
+      "spatial_greedy": {
+        "missions": 500,
+        "task_on_time_rate": 0.3373333333333333,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.33605705405705405,
+          "std": 0.0907142721624053,
+          "ci95": 0.00795145654011456
+        },
+        "distance": {
+          "mean": 47.08127146853719,
+          "std": 1.119586293022486,
+          "ci95": 0.09813606546871086
+        },
+        "elapsed_time": {
+          "mean": 197.66318548534304,
+          "std": 7.509325119705972,
+          "ci95": 0.6582213681661244
+        },
+        "trips": {
+          "mean": 3.0,
+          "std": 0.0,
+          "ci95": 0.0
+        },
+        "calibration": {
+          "count": 3000,
+          "brier": 0.0026260464425177203,
+          "ece": 0.002498768321435912,
+          "nll": 0.009230975252760362,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1965,
+              "confidence": 0.0007278921541585099,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 8,
+              "confidence": 0.1489110273140382,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 3,
+              "confidence": 0.24217434329320808,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 4,
+              "confidence": 0.37682357924656223,
+              "accuracy": 0.25
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 2,
+              "confidence": 0.44430815713357835,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 5,
+              "confidence": 0.5330048126818719,
+              "accuracy": 0.8
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 6,
+              "confidence": 0.6441676994533977,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 5,
+              "confidence": 0.7408803572067988,
+              "accuracy": 0.8
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 16,
+              "confidence": 0.8479520914819538,
+              "accuracy": 0.875
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 986,
+              "confidence": 0.9983761047193616,
+              "accuracy": 0.9989858012170385
+            }
+          ]
+        }
+      },
+      "edf": {
+        "missions": 500,
+        "task_on_time_rate": 0.2843333333333333,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.2822031912531912,
+          "std": 0.10737859372631917,
+          "ci95": 0.009412148728094979
+        },
+        "distance": {
+          "mean": 50.98945954457763,
+          "std": 2.951970122378129,
+          "ci95": 0.25875158975848606
+        },
+        "elapsed_time": {
+          "mean": 210.16025381663803,
+          "std": 12.412568008429497,
+          "ci95": 1.0880095570137516
+        },
+        "trips": {
+          "mean": 3.0,
+          "std": 0.0,
+          "ci95": 0.0
+        },
+        "calibration": {
+          "count": 3000,
+          "brier": 0.007867549541696064,
+          "ece": 0.008204807549742336,
+          "nll": 0.02680760219486382,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 2077,
+              "confidence": 0.001374557128367632,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 23,
+              "confidence": 0.14812532760696628,
+              "accuracy": 0.08695652173913043
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 22,
+              "confidence": 0.2529189965537851,
+              "accuracy": 0.18181818181818182
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 14,
+              "confidence": 0.35686829430568606,
+              "accuracy": 0.35714285714285715
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 10,
+              "confidence": 0.457563514069314,
+              "accuracy": 0.3
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 12,
+              "confidence": 0.5675195746954644,
+              "accuracy": 0.75
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 21,
+              "confidence": 0.6446253170334322,
+              "accuracy": 0.8095238095238095
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 23,
+              "confidence": 0.7518964609825101,
+              "accuracy": 0.6521739130434783
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 35,
+              "confidence": 0.8521657976403879,
+              "accuracy": 1.0
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 763,
+              "confidence": 0.9946416266278979,
+              "accuracy": 1.0
+            }
+          ]
+        }
+      },
+      "deterministic_rh": {
+        "missions": 500,
+        "task_on_time_rate": 0.43033333333333335,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.5109483322233321,
+          "std": 0.11584885686391727,
+          "ci95": 0.010154600027283795
+        },
+        "distance": {
+          "mean": 49.027184277495635,
+          "std": 2.5296029933480844,
+          "ci95": 0.22172947856915998
+        },
+        "elapsed_time": {
+          "mean": 203.8354963497043,
+          "std": 11.253799109645241,
+          "ci95": 0.9864389847203
+        },
+        "trips": {
+          "mean": 3.736,
+          "std": 0.4676980681657044,
+          "ci95": 0.04099554319586274
+        },
+        "calibration": {
+          "count": 3000,
+          "brier": 0.01708439376546276,
+          "ece": 0.011298574528140756,
+          "nll": 0.056504084424714704,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1642,
+              "confidence": 0.0001712226380243468,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 2,
+              "confidence": 0.11660297679787504,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 2,
+              "confidence": 0.2432619816817207,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 2,
+              "confidence": 0.4869473370639167,
+              "accuracy": 1.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 58,
+              "confidence": 0.5450316647162263,
+              "accuracy": 0.6551724137931034
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 70,
+              "confidence": 0.6532473954481018,
+              "accuracy": 0.7
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 86,
+              "confidence": 0.7555901418779121,
+              "accuracy": 0.8953488372093024
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 106,
+              "confidence": 0.8521538479119605,
+              "accuracy": 0.9150943396226415
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1032,
+              "confidence": 0.9927161287935742,
+              "accuracy": 0.9961240310077519
+            }
+          ]
+        }
+      },
+      "deterministic_adaptive": {
+        "missions": 500,
+        "task_on_time_rate": 0.42333333333333334,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.5044401737151737,
+          "std": 0.11756966044412216,
+          "ci95": 0.01030543511150931
+        },
+        "distance": {
+          "mean": 49.10380847173464,
+          "std": 2.5922177582153134,
+          "ci95": 0.22721790469818093
+        },
+        "elapsed_time": {
+          "mean": 204.19731915041265,
+          "std": 11.723090840395653,
+          "ci95": 1.0275742186007688
+        },
+        "trips": {
+          "mean": 3.72,
+          "std": 0.48793047896663433,
+          "ci95": 0.04276899219512628
+        },
+        "calibration": {
+          "count": 3000,
+          "brier": 0.017569570607824856,
+          "ece": 0.009393790687718437,
+          "nll": 0.057333496078301516,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1660,
+              "confidence": 0.00029162009097928186,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 2,
+              "confidence": 0.22945528060537557,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 1,
+              "confidence": 0.46897336625347025,
+              "accuracy": 1.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 65,
+              "confidence": 0.5516343140337759,
+              "accuracy": 0.6307692307692307
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 76,
+              "confidence": 0.6529943035053556,
+              "accuracy": 0.6710526315789473
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 79,
+              "confidence": 0.7506876021572333,
+              "accuracy": 0.8607594936708861
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 83,
+              "confidence": 0.8477074781996837,
+              "accuracy": 0.9759036144578314
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1034,
+              "confidence": 0.992482586673896,
+              "accuracy": 0.9932301740812379
+            }
+          ]
+        }
+      },
+      "prometa_fixed": {
+        "missions": 500,
+        "task_on_time_rate": 0.42333333333333334,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.5240530108780108,
+          "std": 0.10071014889055363,
+          "ci95": 0.008827633766581395
+        },
+        "distance": {
+          "mean": 50.87953021355295,
+          "std": 2.9029195407676096,
+          "ci95": 0.2544521167136588
+        },
+        "elapsed_time": {
+          "mean": 210.30039382895575,
+          "std": 11.590429179107673,
+          "ci95": 1.0159459112889682
+        },
+        "trips": {
+          "mean": 3.946,
+          "std": 0.295395526428665,
+          "ci95": 0.02589255951187816
+        },
+        "calibration": {
+          "count": 3000,
+          "brier": 0.008305690392182645,
+          "ece": 0.0065898700232687405,
+          "nll": 0.02888502475375275,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1677,
+              "confidence": 0.0005103825984448251,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 11,
+              "confidence": 0.1276855299175347,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 10,
+              "confidence": 0.26404306916347214,
+              "accuracy": 0.2
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 12,
+              "confidence": 0.34931989498917443,
+              "accuracy": 0.4166666666666667
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 11,
+              "confidence": 0.4584099998141419,
+              "accuracy": 0.36363636363636365
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 10,
+              "confidence": 0.5530454318019159,
+              "accuracy": 0.7
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 20,
+              "confidence": 0.6516926592475724,
+              "accuracy": 0.7
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 40,
+              "confidence": 0.7589602342283113,
+              "accuracy": 0.875
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 50,
+              "confidence": 0.84948678421337,
+              "accuracy": 0.92
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1159,
+              "confidence": 0.994464959658177,
+              "accuracy": 0.998274374460742
+            }
+          ]
+        }
+      },
+      "prometa": {
+        "missions": 500,
+        "task_on_time_rate": 0.4226666666666667,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.5247906621156622,
+          "std": 0.09712016513352252,
+          "ci95": 0.008512957816002802
+        },
+        "distance": {
+          "mean": 50.965370538742704,
+          "std": 2.896716120466237,
+          "ci95": 0.2539083629497734
+        },
+        "elapsed_time": {
+          "mean": 210.34179799137303,
+          "std": 11.643470998631793,
+          "ci95": 1.0205952317619316
+        },
+        "trips": {
+          "mean": 3.952,
+          "std": 0.2997928476515176,
+          "ci95": 0.026278001711467634
+        },
+        "calibration": {
+          "count": 3000,
+          "brier": 0.0073947893829286945,
+          "ece": 0.00659740647023857,
+          "nll": 0.026252106707743573,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1687,
+              "confidence": 0.00041931655175905954,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 14,
+              "confidence": 0.14517278124656552,
+              "accuracy": 0.14285714285714285
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 8,
+              "confidence": 0.2525685126163133,
+              "accuracy": 0.25
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 7,
+              "confidence": 0.34903153143027515,
+              "accuracy": 0.14285714285714285
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 11,
+              "confidence": 0.446834646017458,
+              "accuracy": 0.5454545454545454
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 13,
+              "confidence": 0.5485397501495359,
+              "accuracy": 0.6153846153846154
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 22,
+              "confidence": 0.65766786493905,
+              "accuracy": 0.8181818181818182
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 23,
+              "confidence": 0.7544037943130344,
+              "accuracy": 0.9130434782608695
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 47,
+              "confidence": 0.8492140717572291,
+              "accuracy": 0.9574468085106383
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1168,
+              "confidence": 0.9945480443851982,
+              "accuracy": 0.997431506849315
+            }
+          ]
+        }
+      },
+      "prometa_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.36433333333333334,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.46191558441558445,
+          "std": 0.09346813259060306,
+          "ci95": 0.008192843049540037
+        },
+        "distance": {
+          "mean": 62.08641617883626,
+          "std": 1.3118349174208235,
+          "ci95": 0.11498740038394273
+        },
+        "elapsed_time": {
+          "mean": 247.56775697505836,
+          "std": 8.454831207000554,
+          "ci95": 0.7410986308318815
+        },
+        "trips": {
+          "mean": 6.0,
+          "std": 0.0,
+          "ci95": 0.0
+        },
+        "calibration": {
+          "count": 3000,
+          "brier": 0.0068778660532025845,
+          "ece": 0.00552723057745164,
+          "nll": 0.023333896556347284,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1853,
+              "confidence": 0.0007141520171129445,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 14,
+              "confidence": 0.14088141849187075,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 14,
+              "confidence": 0.24524492062852296,
+              "accuracy": 0.14285714285714285
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 8,
+              "confidence": 0.3522188218451223,
+              "accuracy": 0.375
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 7,
+              "confidence": 0.44944444263835337,
+              "accuracy": 0.2857142857142857
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 12,
+              "confidence": 0.5516616953713741,
+              "accuracy": 0.5833333333333334
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 22,
+              "confidence": 0.650047056731762,
+              "accuracy": 0.7727272727272727
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 23,
+              "confidence": 0.7543478769279005,
+              "accuracy": 0.8260869565217391
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 38,
+              "confidence": 0.8586515143578322,
+              "accuracy": 0.8947368421052632
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1009,
+              "confidence": 0.9956154875314706,
+              "accuracy": 1.0
+            }
+          ]
+        }
+      }
+    },
+    "navigation_shift": {
+      "fcfs_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.24126984126984127,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.24537361527361526,
+          "std": 0.14467688061396664,
+          "ci95": 0.012681487721157673
+        },
+        "distance": {
+          "mean": 53.40913820777888,
+          "std": 7.919679232789146,
+          "ci95": 0.6941904920807885
+        },
+        "elapsed_time": {
+          "mean": 275.36209874611234,
+          "std": 41.562195717316094,
+          "ci95": 3.643087080788321
+        },
+        "trips": {
+          "mean": 5.04,
+          "std": 0.8072814916828127,
+          "ci95": 0.07076134266130385
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.02029225856299886,
+          "ece": 0.026113469026859758,
+          "nll": 0.09179282056127355,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1807,
+              "confidence": 0.000711442762380325,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 15,
+              "confidence": 0.16655737895773814,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 9,
+              "confidence": 0.2549717410246538,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 9,
+              "confidence": 0.3417146422558351,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 5,
+              "confidence": 0.44985538294790944,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 11,
+              "confidence": 0.5660007062903893,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 7,
+              "confidence": 0.6743962738338075,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 9,
+              "confidence": 0.737612793018063,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 10,
+              "confidence": 0.8522931296810453,
+              "accuracy": 0.4
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 638,
+              "confidence": 0.9973265230524003,
+              "accuracy": 0.9467084639498433
+            }
+          ]
+        }
+      },
+      "spatial_greedy": {
+        "missions": 500,
+        "task_on_time_rate": 0.35753968253968255,
+        "mission_on_time_rate": 0.004,
+        "on_time_priority_utility": {
+          "mean": 0.36518308913308906,
+          "std": 0.17115866169018673,
+          "ci95": 0.015002718177104146
+        },
+        "distance": {
+          "mean": 43.12175386103184,
+          "std": 5.823523885684933,
+          "ci95": 0.5104543748578209
+        },
+        "elapsed_time": {
+          "mean": 228.17825239460205,
+          "std": 32.021244830721606,
+          "ci95": 2.806785862493764
+        },
+        "trips": {
+          "mean": 2.694,
+          "std": 0.46129120862890577,
+          "ci95": 0.04043395719675701
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.04453624048315672,
+          "ece": 0.05631467329152767,
+          "nll": 0.17192089527023774,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1400,
+              "confidence": 0.0015811058872408407,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 25,
+              "confidence": 0.12787347249101255,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 14,
+              "confidence": 0.23784244674204819,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 18,
+              "confidence": 0.3496675751839661,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 11,
+              "confidence": 0.4595130755200801,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 22,
+              "confidence": 0.5372362136357383,
+              "accuracy": 0.045454545454545456
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 23,
+              "confidence": 0.6570212160275087,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 17,
+              "confidence": 0.7598429277169343,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 27,
+              "confidence": 0.8559320209684005,
+              "accuracy": 0.18518518518518517
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 963,
+              "confidence": 0.9967455432978843,
+              "accuracy": 0.9293873312564901
+            }
+          ]
+        }
+      },
+      "edf": {
+        "missions": 500,
+        "task_on_time_rate": 0.28055555555555556,
+        "mission_on_time_rate": 0.002,
+        "on_time_priority_utility": {
+          "mean": 0.28850876900876904,
+          "std": 0.17505895204757327,
+          "ci95": 0.015344593700451393
+        },
+        "distance": {
+          "mean": 45.031910651810605,
+          "std": 6.731694137798937,
+          "ci95": 0.5900590072775261
+        },
+        "elapsed_time": {
+          "mean": 237.4452753089136,
+          "std": 35.722308746613365,
+          "ci95": 3.1311984182899812
+        },
+        "trips": {
+          "mean": 2.694,
+          "std": 0.46129120862890577,
+          "ci95": 0.04043395719675701
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.0653545878636159,
+          "ece": 0.0793967974417697,
+          "nll": 0.26495274571618965,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1527,
+              "confidence": 0.0014554710586814747,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 21,
+              "confidence": 0.14593996011232765,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 22,
+              "confidence": 0.250659270722215,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 19,
+              "confidence": 0.3497117750064261,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 19,
+              "confidence": 0.44517878824299073,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 21,
+              "confidence": 0.5443849058434262,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 19,
+              "confidence": 0.6454115123941743,
+              "accuracy": 0.05263157894736842
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 19,
+              "confidence": 0.7590240708151366,
+              "accuracy": 0.10526315789473684
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 40,
+              "confidence": 0.8565539662167098,
+              "accuracy": 0.075
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 813,
+              "confidence": 0.9948299430188305,
+              "accuracy": 0.8622386223862238
+            }
+          ]
+        }
+      },
+      "deterministic_rh": {
+        "missions": 500,
+        "task_on_time_rate": 0.3527777777777778,
+        "mission_on_time_rate": 0.004,
+        "on_time_priority_utility": {
+          "mean": 0.3902745976245976,
+          "std": 0.19206910643306935,
+          "ci95": 0.01683559947178982
+        },
+        "distance": {
+          "mean": 43.319110428442094,
+          "std": 6.003818509030001,
+          "ci95": 0.5262578953818906
+        },
+        "elapsed_time": {
+          "mean": 229.13935265555716,
+          "std": 33.22051733156083,
+          "ci95": 2.9119067320423335
+        },
+        "trips": {
+          "mean": 2.994,
+          "std": 0.6533128157862366,
+          "ci95": 0.057265393173457045
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.08451755053540246,
+          "ece": 0.10042892961509739,
+          "nll": 0.30352675067805457,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1294,
+              "confidence": 0.0005723110573432223,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 8,
+              "confidence": 0.15222815215109692,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 6,
+              "confidence": 0.24896214709164743,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 9,
+              "confidence": 0.3361117512960908,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 5,
+              "confidence": 0.4588520192652129,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 44,
+              "confidence": 0.5413814429778866,
+              "accuracy": 0.022727272727272728
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 51,
+              "confidence": 0.6532398291134524,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 44,
+              "confidence": 0.7563844759005464,
+              "accuracy": 0.06818181818181818
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 62,
+              "confidence": 0.8510971884489623,
+              "accuracy": 0.22580645161290322
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 997,
+              "confidence": 0.9931038222315155,
+              "accuracy": 0.8736208625877633
+            }
+          ]
+        }
+      },
+      "deterministic_adaptive": {
+        "missions": 500,
+        "task_on_time_rate": 0.38492063492063494,
+        "mission_on_time_rate": 0.004,
+        "on_time_priority_utility": {
+          "mean": 0.4310061549561549,
+          "std": 0.20079622894530727,
+          "ci95": 0.017600565487854863
+        },
+        "distance": {
+          "mean": 43.29152392572084,
+          "std": 6.017314584645733,
+          "ci95": 0.5274408785681358
+        },
+        "elapsed_time": {
+          "mean": 228.80685950639528,
+          "std": 33.69489283149374,
+          "ci95": 2.953487577938982
+        },
+        "trips": {
+          "mean": 2.982,
+          "std": 0.6438206349753324,
+          "ci95": 0.05643336684077933
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.04499396944568545,
+          "ece": 0.04388764569475318,
+          "nll": 0.1503016061758712,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1342,
+              "confidence": 0.0007375830674996412,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 16,
+              "confidence": 0.1429757116651068,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 14,
+              "confidence": 0.2538936941007556,
+              "accuracy": 0.07142857142857142
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 9,
+              "confidence": 0.3514422476478655,
+              "accuracy": 0.2222222222222222
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 5,
+              "confidence": 0.4608006701026084,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 41,
+              "confidence": 0.5554118970340367,
+              "accuracy": 0.2682926829268293
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 55,
+              "confidence": 0.6476535021715141,
+              "accuracy": 0.3090909090909091
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 45,
+              "confidence": 0.7503125725004178,
+              "accuracy": 0.5555555555555556
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 70,
+              "confidence": 0.8542163149152208,
+              "accuracy": 0.5142857142857142
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 923,
+              "confidence": 0.9927907754998747,
+              "accuracy": 0.9512459371614301
+            }
+          ]
+        }
+      },
+      "prometa_fixed": {
+        "missions": 500,
+        "task_on_time_rate": 0.3900793650793651,
+        "mission_on_time_rate": 0.002,
+        "on_time_priority_utility": {
+          "mean": 0.44206661116661117,
+          "std": 0.20482400835636813,
+          "ci95": 0.017953615919465905
+        },
+        "distance": {
+          "mean": 45.56295851588633,
+          "std": 6.324990713585211,
+          "ci95": 0.5544098803511522
+        },
+        "elapsed_time": {
+          "mean": 238.76012068988283,
+          "std": 34.70672351918173,
+          "ci95": 3.0421784481550977
+        },
+        "trips": {
+          "mean": 3.338,
+          "std": 0.6168606277500099,
+          "ci95": 0.05407021801465484
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.06626089353208238,
+          "ece": 0.07915648921889445,
+          "nll": 0.26312587928483927,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1258,
+              "confidence": 0.0015773087973162073,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 21,
+              "confidence": 0.14288008812523828,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 14,
+              "confidence": 0.24505316787090128,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 17,
+              "confidence": 0.34602232260545596,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 10,
+              "confidence": 0.4566989670562108,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 21,
+              "confidence": 0.5438910630184102,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 24,
+              "confidence": 0.6577064775536982,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 28,
+              "confidence": 0.7584220206109594,
+              "accuracy": 0.07142857142857142
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 41,
+              "confidence": 0.8517393910922754,
+              "accuracy": 0.1951219512195122
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1086,
+              "confidence": 0.9947013845417562,
+              "accuracy": 0.8959484346224678
+            }
+          ]
+        }
+      },
+      "prometa": {
+        "missions": 500,
+        "task_on_time_rate": 0.4146825396825397,
+        "mission_on_time_rate": 0.002,
+        "on_time_priority_utility": {
+          "mean": 0.4735779498279498,
+          "std": 0.1955834417497103,
+          "ci95": 0.017143644544208324
+        },
+        "distance": {
+          "mean": 45.6954817417563,
+          "std": 6.367324204634906,
+          "ci95": 0.5581205744486625
+        },
+        "elapsed_time": {
+          "mean": 239.130776855869,
+          "std": 34.462986737204986,
+          "ci95": 3.02081397724091
+        },
+        "trips": {
+          "mean": 3.34,
+          "std": 0.5771188198841977,
+          "ci95": 0.05058669496433651
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.033091657853916004,
+          "ece": 0.03377564032624492,
+          "nll": 0.11672996757464038,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1304,
+              "confidence": 0.0014748706610426235,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 22,
+              "confidence": 0.15481191258008528,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 18,
+              "confidence": 0.25596647191855365,
+              "accuracy": 0.1111111111111111
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 14,
+              "confidence": 0.35429836727282255,
+              "accuracy": 0.07142857142857142
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 15,
+              "confidence": 0.45308453305697316,
+              "accuracy": 0.13333333333333333
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 21,
+              "confidence": 0.5613215891733565,
+              "accuracy": 0.3333333333333333
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 28,
+              "confidence": 0.6488995889129996,
+              "accuracy": 0.32142857142857145
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 26,
+              "confidence": 0.7513328445037545,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 44,
+              "confidence": 0.8545281689962294,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1028,
+              "confidence": 0.9935124934980851,
+              "accuracy": 0.9620622568093385
+            }
+          ]
+        }
+      },
+      "prometa_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.4003968253968254,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.4840441391941392,
+          "std": 0.154713470226885,
+          "ci95": 0.013561233589318423
+        },
+        "distance": {
+          "mean": 53.44589876696491,
+          "std": 8.168712072480558,
+          "ci95": 0.7160191829214368
+        },
+        "elapsed_time": {
+          "mean": 274.47998583455103,
+          "std": 42.805214725203946,
+          "ci95": 3.7520425007476153
+        },
+        "trips": {
+          "mean": 5.04,
+          "std": 0.8072814916828127,
+          "ci95": 0.07076134266130385
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.016943510244238878,
+          "ece": 0.009850801877013713,
+          "nll": 0.05839534474187854,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1411,
+              "confidence": 0.000928417955063288,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 21,
+              "confidence": 0.13636989567876479,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 18,
+              "confidence": 0.25059997650313026,
+              "accuracy": 0.1111111111111111
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 12,
+              "confidence": 0.34961726558680417,
+              "accuracy": 0.3333333333333333
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 12,
+              "confidence": 0.44607789743746373,
+              "accuracy": 0.3333333333333333
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 26,
+              "confidence": 0.5607719703636348,
+              "accuracy": 0.6153846153846154
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 21,
+              "confidence": 0.643653992764282,
+              "accuracy": 0.5714285714285714
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 24,
+              "confidence": 0.7536929218079566,
+              "accuracy": 0.7083333333333334
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 32,
+              "confidence": 0.855402564408217,
+              "accuracy": 0.6875
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 943,
+              "confidence": 0.9959628195650364,
+              "accuracy": 0.9883351007423118
+            }
+          ]
+        }
+      }
+    },
+    "service_shift": {
+      "fcfs_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.3007936507936508,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.31039901764901767,
+          "std": 0.16685889845466456,
+          "ci95": 0.01462582731213829
+        },
+        "distance": {
+          "mean": 53.344896494494044,
+          "std": 7.79775004524847,
+          "ci95": 0.6835029275709233
+        },
+        "elapsed_time": {
+          "mean": 228.51718515389035,
+          "std": 34.72827640690381,
+          "ci95": 3.044067642059771
+        },
+        "trips": {
+          "mean": 5.04,
+          "std": 0.812231148674905,
+          "ci95": 0.07119519922568916
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.01708423169276121,
+          "ece": 0.025192620044712725,
+          "nll": 0.05482285696576573,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1623,
+              "confidence": 0.0015086420078218598,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 26,
+              "confidence": 0.1516164732505126,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 19,
+              "confidence": 0.23709672023280856,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 18,
+              "confidence": 0.3516942636173879,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 11,
+              "confidence": 0.45629146551019045,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 20,
+              "confidence": 0.5551179554016783,
+              "accuracy": 0.05
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 14,
+              "confidence": 0.6413316143823483,
+              "accuracy": 0.21428571428571427
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 15,
+              "confidence": 0.7440707679504758,
+              "accuracy": 0.26666666666666666
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 25,
+              "confidence": 0.8538537433535711,
+              "accuracy": 0.44
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 749,
+              "confidence": 0.9968650211840274,
+              "accuracy": 0.986648865153538
+            }
+          ]
+        }
+      },
+      "spatial_greedy": {
+        "missions": 500,
+        "task_on_time_rate": 0.41904761904761906,
+        "mission_on_time_rate": 0.004,
+        "on_time_priority_utility": {
+          "mean": 0.4233170607170607,
+          "std": 0.17670421122014793,
+          "ci95": 0.015488807025390286
+        },
+        "distance": {
+          "mean": 43.598164717110826,
+          "std": 6.09183258027425,
+          "ci95": 0.5339726688760137
+        },
+        "elapsed_time": {
+          "mean": 196.01838485851388,
+          "std": 28.375077203956735,
+          "ci95": 2.487185178598195
+        },
+        "trips": {
+          "mean": 2.69,
+          "std": 0.4629564313352059,
+          "ci95": 0.04057992040258038
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.04244858814363462,
+          "ece": 0.05443767224230463,
+          "nll": 0.16885706000572615,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1245,
+              "confidence": 0.0026647016602396457,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 33,
+              "confidence": 0.1471212436207028,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 17,
+              "confidence": 0.24280658025607843,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 15,
+              "confidence": 0.3623341329218562,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 16,
+              "confidence": 0.45518886505386424,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 14,
+              "confidence": 0.5455077179540527,
+              "accuracy": 0.07142857142857142
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 19,
+              "confidence": 0.657542570591849,
+              "accuracy": 0.10526315789473684
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 24,
+              "confidence": 0.7606277616306034,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 25,
+              "confidence": 0.8415500586094881,
+              "accuracy": 0.08
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1112,
+              "confidence": 0.9970687042339115,
+              "accuracy": 0.9451438848920863
+            }
+          ]
+        }
+      },
+      "edf": {
+        "missions": 500,
+        "task_on_time_rate": 0.37023809523809526,
+        "mission_on_time_rate": 0.004,
+        "on_time_priority_utility": {
+          "mean": 0.3784666666666666,
+          "std": 0.1603830722967537,
+          "ci95": 0.01405819612215554
+        },
+        "distance": {
+          "mean": 44.757150575588994,
+          "std": 6.7424630998114505,
+          "ci95": 0.5910029484169242
+        },
+        "elapsed_time": {
+          "mean": 199.85831186335562,
+          "std": 30.6239521882725,
+          "ci95": 2.6843077622410854
+        },
+        "trips": {
+          "mean": 2.69,
+          "std": 0.4629564313352059,
+          "ci95": 0.04057992040258038
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.03196757133860116,
+          "ece": 0.03948088453532468,
+          "nll": 0.12611748129738976,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1416,
+              "confidence": 0.0017100393310239283,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 25,
+              "confidence": 0.15083105442181197,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 16,
+              "confidence": 0.25451412069318524,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 13,
+              "confidence": 0.34976968967658834,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 15,
+              "confidence": 0.44946946610002136,
+              "accuracy": 0.06666666666666667
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 10,
+              "confidence": 0.5439221274205692,
+              "accuracy": 0.2
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 23,
+              "confidence": 0.660134699033185,
+              "accuracy": 0.08695652173913043
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 17,
+              "confidence": 0.7671325020455917,
+              "accuracy": 0.23529411764705882
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 24,
+              "confidence": 0.860780772441561,
+              "accuracy": 0.375
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 961,
+              "confidence": 0.9954381401269663,
+              "accuracy": 0.9521331945889698
+            }
+          ]
+        }
+      },
+      "deterministic_rh": {
+        "missions": 500,
+        "task_on_time_rate": 0.4384920634920635,
+        "mission_on_time_rate": 0.004,
+        "on_time_priority_utility": {
+          "mean": 0.47368070263070255,
+          "std": 0.18936742595829248,
+          "ci95": 0.01659878673694249
+        },
+        "distance": {
+          "mean": 43.83595819773455,
+          "std": 6.106984981261818,
+          "ci95": 0.5353008353823308
+        },
+        "elapsed_time": {
+          "mean": 196.6893251902617,
+          "std": 28.658791418363805,
+          "ci95": 2.512053825966404
+        },
+        "trips": {
+          "mean": 2.942,
+          "std": 0.6507556883592058,
+          "ci95": 0.05704125107190143
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.07281176625847263,
+          "ece": 0.08560574778832271,
+          "nll": 0.2593551479808643,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1108,
+              "confidence": 0.0012008647862108018,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 11,
+              "confidence": 0.14974871531625322,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 9,
+              "confidence": 0.26594064119439376,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 6,
+              "confidence": 0.3543454967500481,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 7,
+              "confidence": 0.44694782196353405,
+              "accuracy": 0.14285714285714285
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 52,
+              "confidence": 0.5473346354824528,
+              "accuracy": 0.07692307692307693
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 45,
+              "confidence": 0.6541601834373985,
+              "accuracy": 0.15555555555555556
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 55,
+              "confidence": 0.7608502577145848,
+              "accuracy": 0.10909090909090909
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 74,
+              "confidence": 0.8583818625356265,
+              "accuracy": 0.20270270270270271
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1153,
+              "confidence": 0.994652979677597,
+              "accuracy": 0.9297484822202949
+            }
+          ]
+        }
+      },
+      "deterministic_adaptive": {
+        "missions": 500,
+        "task_on_time_rate": 0.46706349206349207,
+        "mission_on_time_rate": 0.004,
+        "on_time_priority_utility": {
+          "mean": 0.5061854145854146,
+          "std": 0.19078903098061925,
+          "ci95": 0.016723395911251937
+        },
+        "distance": {
+          "mean": 44.1919800316428,
+          "std": 6.183637612804582,
+          "ci95": 0.5420197347778583
+        },
+        "elapsed_time": {
+          "mean": 197.76806936522533,
+          "std": 28.873645349538332,
+          "ci95": 2.5308866033837045
+        },
+        "trips": {
+          "mean": 3.01,
+          "std": 0.6773607866348191,
+          "ci95": 0.05937329075696091
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.0393499139236647,
+          "ece": 0.03384691441450335,
+          "nll": 0.13016413397759052,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1172,
+              "confidence": 0.0007329455699499572,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 9,
+              "confidence": 0.14223132436447758,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 8,
+              "confidence": 0.2393442255871462,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 3,
+              "confidence": 0.3659889605953339,
+              "accuracy": 0.3333333333333333
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 4,
+              "confidence": 0.44167582703196606,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 49,
+              "confidence": 0.5567979395891793,
+              "accuracy": 0.2653061224489796
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 47,
+              "confidence": 0.650634261688584,
+              "accuracy": 0.44680851063829785
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 54,
+              "confidence": 0.7511389897430438,
+              "accuracy": 0.5740740740740741
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 76,
+              "confidence": 0.8505447781522677,
+              "accuracy": 0.5394736842105263
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1098,
+              "confidence": 0.9943928004499103,
+              "accuracy": 0.9726775956284153
+            }
+          ]
+        }
+      },
+      "prometa_fixed": {
+        "missions": 500,
+        "task_on_time_rate": 0.4869047619047619,
+        "mission_on_time_rate": 0.006,
+        "on_time_priority_utility": {
+          "mean": 0.5333631646131646,
+          "std": 0.1890105925097109,
+          "ci95": 0.01656750890611366
+        },
+        "distance": {
+          "mean": 45.96430657418855,
+          "std": 6.5354494978392506,
+          "ci95": 0.5728574061548688
+        },
+        "elapsed_time": {
+          "mean": 203.84790364385307,
+          "std": 30.196562130422528,
+          "ci95": 2.6468453719284892
+        },
+        "trips": {
+          "mean": 3.31,
+          "std": 0.5954907374904111,
+          "ci95": 0.052197064544801636
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.04599289130105673,
+          "ece": 0.055130554661821554,
+          "nll": 0.1845460412802883,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1070,
+              "confidence": 0.0019279736965965252,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 25,
+              "confidence": 0.14970117647878844,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 15,
+              "confidence": 0.25501961700099046,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 16,
+              "confidence": 0.3454780362707506,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 16,
+              "confidence": 0.45496258917281024,
+              "accuracy": 0.0625
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 24,
+              "confidence": 0.5483819404876512,
+              "accuracy": 0.16666666666666666
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 17,
+              "confidence": 0.6590803953562014,
+              "accuracy": 0.058823529411764705
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 28,
+              "confidence": 0.7612831760489286,
+              "accuracy": 0.17857142857142858
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 46,
+              "confidence": 0.8654579997995008,
+              "accuracy": 0.30434782608695654
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1263,
+              "confidence": 0.9960401124350312,
+              "accuracy": 0.9517022961203484
+            }
+          ]
+        }
+      },
+      "prometa": {
+        "missions": 500,
+        "task_on_time_rate": 0.5023809523809524,
+        "mission_on_time_rate": 0.006,
+        "on_time_priority_utility": {
+          "mean": 0.5504046287046286,
+          "std": 0.18211513185191439,
+          "ci95": 0.015963095130446935
+        },
+        "distance": {
+          "mean": 46.210573765329436,
+          "std": 6.572613370655067,
+          "ci95": 0.576114963235063
+        },
+        "elapsed_time": {
+          "mean": 204.57346919111302,
+          "std": 30.18652789888811,
+          "ci95": 2.645965832755022
+        },
+        "trips": {
+          "mean": 3.396,
+          "std": 0.6228642868552341,
+          "ci95": 0.054596461937677095
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.025700832826182653,
+          "ece": 0.019746138165367494,
+          "nll": 0.10018011794169775,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1131,
+              "confidence": 0.001575888771677346,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 22,
+              "confidence": 0.14054579377816018,
+              "accuracy": 0.09090909090909091
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 17,
+              "confidence": 0.24198666568169055,
+              "accuracy": 0.058823529411764705
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 6,
+              "confidence": 0.35773754264861024,
+              "accuracy": 0.3333333333333333
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 18,
+              "confidence": 0.44061891803678216,
+              "accuracy": 0.4444444444444444
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 19,
+              "confidence": 0.5602551115146543,
+              "accuracy": 0.3684210526315789
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 15,
+              "confidence": 0.6684280897309471,
+              "accuracy": 0.4666666666666667
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 21,
+              "confidence": 0.7551932213236766,
+              "accuracy": 0.7619047619047619
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 41,
+              "confidence": 0.8436180763050555,
+              "accuracy": 0.5365853658536586
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1230,
+              "confidence": 0.9960620492029012,
+              "accuracy": 0.9764227642276423
+            }
+          ]
+        }
+      },
+      "prometa_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.4984126984126984,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.5801521534021533,
+          "std": 0.14267783221227062,
+          "ci95": 0.012506263402990695
+        },
+        "distance": {
+          "mean": 53.694250202714095,
+          "std": 7.9421607388875275,
+          "ci95": 0.6961610829749928
+        },
+        "elapsed_time": {
+          "mean": 229.46062154125934,
+          "std": 35.22561136574292,
+          "ci95": 3.0876609732613827
+        },
+        "trips": {
+          "mean": 5.04,
+          "std": 0.812231148674905,
+          "ci95": 0.07119519922568916
+        },
+        "calibration": {
+          "count": 2520,
+          "brier": 0.013056826601702032,
+          "ece": 0.00806105442517313,
+          "nll": 0.04109885061266665,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1198,
+              "confidence": 0.0007310295904630668,
+              "accuracy": 0.0008347245409015025
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 11,
+              "confidence": 0.14536972614303237,
+              "accuracy": 0.45454545454545453
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 11,
+              "confidence": 0.24575721394930253,
+              "accuracy": 0.09090909090909091
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 16,
+              "confidence": 0.3466725008848446,
+              "accuracy": 0.3125
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 12,
+              "confidence": 0.45140723052571463,
+              "accuracy": 0.25
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 12,
+              "confidence": 0.5533917221492368,
+              "accuracy": 0.4166666666666667
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 18,
+              "confidence": 0.6591096442787775,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 19,
+              "confidence": 0.7560135789836405,
+              "accuracy": 0.6842105263157895
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 27,
+              "confidence": 0.8441622618840311,
+              "accuracy": 0.9259259259259259
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1196,
+              "confidence": 0.9975294065734505,
+              "accuracy": 0.9941471571906354
+            }
+          ]
+        }
+      }
+    },
+    "blocked_route": {
+      "fcfs_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.23859087269815854,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.24214857364857362,
+          "std": 0.1462723075828352,
+          "ci95": 0.012821333060854314
+        },
+        "distance": {
+          "mean": 52.76708905881979,
+          "std": 8.204351016483626,
+          "ci95": 0.7191430740977739
+        },
+        "elapsed_time": {
+          "mean": 260.7256933480627,
+          "std": 46.90897031353598,
+          "ci95": 4.111752537922974
+        },
+        "trips": {
+          "mean": 4.996,
+          "std": 0.8181214123164001,
+          "ci95": 0.07171150359807409
+        },
+        "calibration": {
+          "count": 2498,
+          "brier": 0.03449783772287256,
+          "ece": 0.038865451153855146,
+          "nll": 0.2986083302417819,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1756,
+              "confidence": 0.001598793951022172,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 21,
+              "confidence": 0.13970689988079973,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 13,
+              "confidence": 0.2593773246371879,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 13,
+              "confidence": 0.34712069839768184,
+              "accuracy": 0.07692307692307693
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 7,
+              "confidence": 0.46343636299015056,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 8,
+              "confidence": 0.5461631962788105,
+              "accuracy": 0.25
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 10,
+              "confidence": 0.6594678784130034,
+              "accuracy": 0.2
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 8,
+              "confidence": 0.7573243229955887,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 10,
+              "confidence": 0.8481231474805215,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 652,
+              "confidence": 0.9980248936400669,
+              "accuracy": 0.8926380368098159
+            }
+          ]
+        }
+      },
+      "spatial_greedy": {
+        "missions": 500,
+        "task_on_time_rate": 0.37149719775820655,
+        "mission_on_time_rate": 0.002,
+        "on_time_priority_utility": {
+          "mean": 0.37567355977355976,
+          "std": 0.16941307983575407,
+          "ci95": 0.014849711181381522
+        },
+        "distance": {
+          "mean": 42.51270999317273,
+          "std": 6.167328999289896,
+          "ci95": 0.540590221775104
+        },
+        "elapsed_time": {
+          "mean": 207.14950650051932,
+          "std": 33.69763954649395,
+          "ci95": 2.9537283381240296
+        },
+        "trips": {
+          "mean": 2.664,
+          "std": 0.4728119099646379,
+          "ci95": 0.041443791193095665
+        },
+        "calibration": {
+          "count": 2498,
+          "brier": 0.04230935408788504,
+          "ece": 0.04753627325587783,
+          "nll": 0.2647166284845643,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1376,
+              "confidence": 0.001933881688067886,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 30,
+              "confidence": 0.15514013519734032,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 21,
+              "confidence": 0.24514354844441374,
+              "accuracy": 0.047619047619047616
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 17,
+              "confidence": 0.34576560146039664,
+              "accuracy": 0.058823529411764705
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 12,
+              "confidence": 0.454945002232487,
+              "accuracy": 0.16666666666666666
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 13,
+              "confidence": 0.5402580145497623,
+              "accuracy": 0.3076923076923077
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 9,
+              "confidence": 0.6615430263438675,
+              "accuracy": 0.3333333333333333
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 12,
+              "confidence": 0.7520115226519191,
+              "accuracy": 0.08333333333333333
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 26,
+              "confidence": 0.8582657033651432,
+              "accuracy": 0.34615384615384615
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 982,
+              "confidence": 0.9965669323624984,
+              "accuracy": 0.9236252545824847
+            }
+          ]
+        }
+      },
+      "edf": {
+        "missions": 500,
+        "task_on_time_rate": 0.32265812650120096,
+        "mission_on_time_rate": 0.002,
+        "on_time_priority_utility": {
+          "mean": 0.33188651348651355,
+          "std": 0.17509267058111466,
+          "ci95": 0.015347549260228919
+        },
+        "distance": {
+          "mean": 44.206535492655384,
+          "std": 7.054000819872876,
+          "ci95": 0.61831043358574
+        },
+        "elapsed_time": {
+          "mean": 213.28841059655275,
+          "std": 37.024881586804526,
+          "ci95": 3.2453739618094275
+        },
+        "trips": {
+          "mean": 2.664,
+          "std": 0.4728119099646379,
+          "ci95": 0.041443791193095665
+        },
+        "calibration": {
+          "count": 2498,
+          "brier": 0.05279272354686155,
+          "ece": 0.05738502316519183,
+          "nll": 0.32569513138904405,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1469,
+              "confidence": 0.0013154274447774517,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 31,
+              "confidence": 0.14339487144071045,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 23,
+              "confidence": 0.23604397303665753,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 11,
+              "confidence": 0.3662631105268906,
+              "accuracy": 0.09090909090909091
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 11,
+              "confidence": 0.4390827452843913,
+              "accuracy": 0.09090909090909091
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 12,
+              "confidence": 0.5452075780240522,
+              "accuracy": 0.4166666666666667
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 14,
+              "confidence": 0.6537878872910543,
+              "accuracy": 0.14285714285714285
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 19,
+              "confidence": 0.7527185882588479,
+              "accuracy": 0.3684210526315789
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 31,
+              "confidence": 0.8504313442402123,
+              "accuracy": 0.45161290322580644
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 877,
+              "confidence": 0.9946657034607911,
+              "accuracy": 0.8848346636259977
+            }
+          ]
+        }
+      },
+      "deterministic_rh": {
+        "missions": 500,
+        "task_on_time_rate": 0.3791032826261009,
+        "mission_on_time_rate": 0.002,
+        "on_time_priority_utility": {
+          "mean": 0.42064877344877344,
+          "std": 0.21119553341957534,
+          "ci95": 0.018512104715403564
+        },
+        "distance": {
+          "mean": 43.01513751256605,
+          "std": 6.14814232759599,
+          "ci95": 0.5389084358500578
+        },
+        "elapsed_time": {
+          "mean": 210.9084775761733,
+          "std": 34.65145356399974,
+          "ci95": 3.037333822980606
+        },
+        "trips": {
+          "mean": 2.966,
+          "std": 0.6274004004820606,
+          "ci95": 0.05499406982786839
+        },
+        "calibration": {
+          "count": 2498,
+          "brier": 0.07713054118359193,
+          "ece": 0.08134203516837041,
+          "nll": 0.40497154113629424,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1256,
+              "confidence": 0.0009276846604489515,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 12,
+              "confidence": 0.166695115620095,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 7,
+              "confidence": 0.25354934032134374,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 7,
+              "confidence": 0.3444656066823768,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 4,
+              "confidence": 0.4424212527512485,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 56,
+              "confidence": 0.544765613790713,
+              "accuracy": 0.25
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 46,
+              "confidence": 0.6455742119237413,
+              "accuracy": 0.21739130434782608
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 44,
+              "confidence": 0.7451735878313694,
+              "accuracy": 0.3181818181818182
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 76,
+              "confidence": 0.8511848295168425,
+              "accuracy": 0.4605263157894737
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 990,
+              "confidence": 0.9933233614757181,
+              "accuracy": 0.8828282828282829
+            }
+          ]
+        }
+      },
+      "deterministic_adaptive": {
+        "missions": 500,
+        "task_on_time_rate": 0.388310648518815,
+        "mission_on_time_rate": 0.002,
+        "on_time_priority_utility": {
+          "mean": 0.42896681096681094,
+          "std": 0.20987951261440543,
+          "ci95": 0.018396750405781138
+        },
+        "distance": {
+          "mean": 43.04360637434144,
+          "std": 6.114033473790408,
+          "ci95": 0.5359186629928976
+        },
+        "elapsed_time": {
+          "mean": 210.3016658648985,
+          "std": 34.363594468023386,
+          "ci95": 3.0121018607240515
+        },
+        "trips": {
+          "mean": 2.97,
+          "std": 0.6433722528299015,
+          "ci95": 0.056394064412861766
+        },
+        "calibration": {
+          "count": 2498,
+          "brier": 0.06424969214658771,
+          "ece": 0.0549109697882276,
+          "nll": 0.3432335676000896,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1304,
+              "confidence": 0.001109903307748129,
+              "accuracy": 0.0023006134969325155
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 16,
+              "confidence": 0.1458512824006032,
+              "accuracy": 0.125
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 5,
+              "confidence": 0.24478116410140371,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 6,
+              "confidence": 0.33890425666452356,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 2,
+              "confidence": 0.45485197359922025,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 41,
+              "confidence": 0.5478286971992541,
+              "accuracy": 0.43902439024390244
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 55,
+              "confidence": 0.642352568928996,
+              "accuracy": 0.5272727272727272
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 55,
+              "confidence": 0.7566936290869226,
+              "accuracy": 0.43636363636363634
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 77,
+              "confidence": 0.8547516562153165,
+              "accuracy": 0.5844155844155844
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 937,
+              "confidence": 0.993286311107755,
+              "accuracy": 0.9050160085378869
+            }
+          ]
+        }
+      },
+      "prometa_fixed": {
+        "missions": 500,
+        "task_on_time_rate": 0.4047237790232186,
+        "mission_on_time_rate": 0.002,
+        "on_time_priority_utility": {
+          "mean": 0.4546024364524365,
+          "std": 0.21131147996315824,
+          "ci95": 0.0185222678780493
+        },
+        "distance": {
+          "mean": 44.965188858677564,
+          "std": 6.515599518939115,
+          "ci95": 0.5711174787897013
+        },
+        "elapsed_time": {
+          "mean": 219.39679211793282,
+          "std": 36.408544853072925,
+          "ci95": 3.191349665130189
+        },
+        "trips": {
+          "mean": 3.244,
+          "std": 0.6043131545627276,
+          "ci95": 0.05297038349734416
+        },
+        "calibration": {
+          "count": 2498,
+          "brier": 0.07054897749268624,
+          "ece": 0.07364188717422247,
+          "nll": 0.4497036204445294,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1221,
+              "confidence": 0.0014905713518353068,
+              "accuracy": 0.000819000819000819
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 20,
+              "confidence": 0.15510839433648263,
+              "accuracy": 0.05
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 18,
+              "confidence": 0.2577392040836592,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 16,
+              "confidence": 0.34896740732605036,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 11,
+              "confidence": 0.46366751555829955,
+              "accuracy": 0.09090909090909091
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 25,
+              "confidence": 0.5383264080898194,
+              "accuracy": 0.24
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 16,
+              "confidence": 0.6404926543807352,
+              "accuracy": 0.375
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 25,
+              "confidence": 0.7518799798557868,
+              "accuracy": 0.32
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 55,
+              "confidence": 0.854740225131795,
+              "accuracy": 0.4727272727272727
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1091,
+              "confidence": 0.9946823072786825,
+              "accuracy": 0.8817598533455545
+            }
+          ]
+        }
+      },
+      "prometa": {
+        "missions": 500,
+        "task_on_time_rate": 0.40752602081665334,
+        "mission_on_time_rate": 0.002,
+        "on_time_priority_utility": {
+          "mean": 0.45832323232323235,
+          "std": 0.21240693137527428,
+          "ci95": 0.01861828842793205
+        },
+        "distance": {
+          "mean": 45.02445440773622,
+          "std": 6.5249236274750455,
+          "ci95": 0.5719347729379256
+        },
+        "elapsed_time": {
+          "mean": 219.9517192622801,
+          "std": 36.434295737685474,
+          "ci95": 3.1936068296863858
+        },
+        "trips": {
+          "mean": 3.262,
+          "std": 0.5983912969692801,
+          "ci95": 0.0524513097929689
+        },
+        "calibration": {
+          "count": 2498,
+          "brier": 0.0633876579656696,
+          "ece": 0.054785884268123385,
+          "nll": 0.4073764713460512,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1267,
+              "confidence": 0.0019070666295971175,
+              "accuracy": 0.003946329913180742
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 24,
+              "confidence": 0.14537620403283585,
+              "accuracy": 0.20833333333333334
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 21,
+              "confidence": 0.23644516980852817,
+              "accuracy": 0.19047619047619047
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 14,
+              "confidence": 0.3495031508423735,
+              "accuracy": 0.14285714285714285
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 14,
+              "confidence": 0.4443630874493262,
+              "accuracy": 0.35714285714285715
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 18,
+              "confidence": 0.5480184265410519,
+              "accuracy": 0.4444444444444444
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 23,
+              "confidence": 0.6442370504657643,
+              "accuracy": 0.6956521739130435
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 27,
+              "confidence": 0.7551822684558327,
+              "accuracy": 0.48148148148148145
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 50,
+              "confidence": 0.8584364235501909,
+              "accuracy": 0.6
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1040,
+              "confidence": 0.9945406955513015,
+              "accuracy": 0.8942307692307693
+            }
+          ]
+        }
+      },
+      "prometa_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.38710968775020016,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.4604521367521367,
+          "std": 0.1939277362193801,
+          "ci95": 0.016998515555639932
+        },
+        "distance": {
+          "mean": 53.00348686551322,
+          "std": 8.146042475851356,
+          "ci95": 0.7140321051652894
+        },
+        "elapsed_time": {
+          "mean": 260.3686349235934,
+          "std": 46.0169441913981,
+          "ci95": 4.0335630008881855
+        },
+        "trips": {
+          "mean": 4.996,
+          "std": 0.8181214123164001,
+          "ci95": 0.07171150359807409
+        },
+        "calibration": {
+          "count": 2498,
+          "brier": 0.04498340336630984,
+          "ece": 0.03904446711289502,
+          "nll": 0.35239187711582604,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1413,
+              "confidence": 0.0014055446932433535,
+              "accuracy": 0.004953998584571833
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 10,
+              "confidence": 0.15687891174181404,
+              "accuracy": 0.4
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 10,
+              "confidence": 0.25199621234489183,
+              "accuracy": 0.5
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 8,
+              "confidence": 0.3534260355559562,
+              "accuracy": 0.375
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 7,
+              "confidence": 0.437727795129554,
+              "accuracy": 0.2857142857142857
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 12,
+              "confidence": 0.5510484328872723,
+              "accuracy": 0.6666666666666666
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 14,
+              "confidence": 0.6536157581334858,
+              "accuracy": 0.7142857142857143
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 20,
+              "confidence": 0.7494078620540445,
+              "accuracy": 0.55
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 25,
+              "confidence": 0.8482357475229853,
+              "accuracy": 0.84
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 979,
+              "confidence": 0.9968746979962544,
+              "accuracy": 0.9152196118488254
+            }
+          ]
+        }
+      }
+    },
+    "mixed_shift": {
+      "fcfs_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.17529154518950438,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.17642067377067377,
+          "std": 0.11866341435165438,
+          "ci95": 0.010401306868554915
+        },
+        "distance": {
+          "mean": 57.37684093524439,
+          "std": 5.241092363288757,
+          "ci95": 0.4594020009862124
+        },
+        "elapsed_time": {
+          "mean": 289.28245816617726,
+          "std": 30.011754000945004,
+          "ci95": 2.630646225148481
+        },
+        "trips": {
+          "mean": 5.488,
+          "std": 0.5003565862730837,
+          "ci95": 0.04385818852393704
+        },
+        "calibration": {
+          "count": 2744,
+          "brier": 0.03320882147169312,
+          "ece": 0.03687313833033755,
+          "nll": 0.18541419389043315,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 2127,
+              "confidence": 0.0008761021512490145,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 14,
+              "confidence": 0.14379330021446357,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 9,
+              "confidence": 0.2483395239688434,
+              "accuracy": 0.1111111111111111
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 3,
+              "confidence": 0.3670742013648309,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 3,
+              "confidence": 0.43776675288695355,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 7,
+              "confidence": 0.5681328652935899,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 5,
+              "confidence": 0.6358381614906762,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 15,
+              "confidence": 0.7538612812230306,
+              "accuracy": 0.2
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 22,
+              "confidence": 0.8629595212444404,
+              "accuracy": 0.4090909090909091
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 539,
+              "confidence": 0.9948137068108173,
+              "accuracy": 0.8682745825602969
+            }
+          ]
+        }
+      },
+      "spatial_greedy": {
+        "missions": 500,
+        "task_on_time_rate": 0.30284256559766765,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.30613069985569985,
+          "std": 0.1285378849854547,
+          "ci95": 0.011266842381651829
+        },
+        "distance": {
+          "mean": 45.27118489725117,
+          "std": 3.0881393324651993,
+          "ci95": 0.2706873472782139
+        },
+        "elapsed_time": {
+          "mean": 238.60210033368696,
+          "std": 20.230221852558756,
+          "ci95": 1.7732571294791455
+        },
+        "trips": {
+          "mean": 3.0,
+          "std": 0.0,
+          "ci95": 0.0
+        },
+        "calibration": {
+          "count": 2744,
+          "brier": 0.03999413178892791,
+          "ece": 0.04485837271441947,
+          "nll": 0.23153410905263863,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1757,
+              "confidence": 0.0005545299285013367,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 11,
+              "confidence": 0.12708287291902207,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 7,
+              "confidence": 0.2441007699357598,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 2,
+              "confidence": 0.35649402134191277,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 9,
+              "confidence": 0.43691939472385716,
+              "accuracy": 0.1111111111111111
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 6,
+              "confidence": 0.55015987202401,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 6,
+              "confidence": 0.6437913779263718,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 15,
+              "confidence": 0.75577396571814,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 17,
+              "confidence": 0.8559702858845045,
+              "accuracy": 0.058823529411764705
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 914,
+              "confidence": 0.9981546763803294,
+              "accuracy": 0.9070021881838074
+            }
+          ]
+        }
+      },
+      "edf": {
+        "missions": 500,
+        "task_on_time_rate": 0.18112244897959184,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.18407528860028863,
+          "std": 0.15018931863650392,
+          "ci95": 0.013164674217851472
+        },
+        "distance": {
+          "mean": 48.63419962641234,
+          "std": 4.178530315179247,
+          "ci95": 0.3662643309667491
+        },
+        "elapsed_time": {
+          "mean": 253.4105623256839,
+          "std": 25.26142584209563,
+          "ci95": 2.214261603346631
+        },
+        "trips": {
+          "mean": 3.0,
+          "std": 0.0,
+          "ci95": 0.0
+        },
+        "calibration": {
+          "count": 2744,
+          "brier": 0.08742784659015969,
+          "ece": 0.10393471273298753,
+          "nll": 0.4264263188124042,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1855,
+              "confidence": 0.001457154128954696,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 42,
+              "confidence": 0.15207971105719734,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 16,
+              "confidence": 0.25218831671977415,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 15,
+              "confidence": 0.350512092706064,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 17,
+              "confidence": 0.4443045694003452,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 23,
+              "confidence": 0.5589172318529826,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 36,
+              "confidence": 0.6462811468152139,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 31,
+              "confidence": 0.7471799678038432,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 46,
+              "confidence": 0.8541845589123913,
+              "accuracy": 0.08695652173913043
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 663,
+              "confidence": 0.991982389891306,
+              "accuracy": 0.7435897435897436
+            }
+          ]
+        }
+      },
+      "deterministic_rh": {
+        "missions": 500,
+        "task_on_time_rate": 0.25583090379008744,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.2989635336885337,
+          "std": 0.16466582102390503,
+          "ci95": 0.014433595599706413
+        },
+        "distance": {
+          "mean": 45.92129697974316,
+          "std": 4.040092191730516,
+          "ci95": 0.35412969442216147
+        },
+        "elapsed_time": {
+          "mean": 241.04864257419374,
+          "std": 23.97559216683621,
+          "ci95": 2.101553312325604
+        },
+        "trips": {
+          "mean": 3.324,
+          "std": 0.4852782603619906,
+          "ci95": 0.042536514984352305
+        },
+        "calibration": {
+          "count": 2744,
+          "brier": 0.10655617855698966,
+          "ece": 0.12354929916329846,
+          "nll": 0.456182065607293,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1617,
+              "confidence": 0.00034218286888264044,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 5,
+              "confidence": 0.1592368960763956,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 3,
+              "confidence": 0.24478548365961772,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 4,
+              "confidence": 0.3367159637383007,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 49,
+              "confidence": 0.5433767609952166,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 59,
+              "confidence": 0.6486956005845924,
+              "accuracy": 0.03389830508474576
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 65,
+              "confidence": 0.7470866535174414,
+              "accuracy": 0.06153846153846154
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 75,
+              "confidence": 0.8559378958001456,
+              "accuracy": 0.12
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 867,
+              "confidence": 0.99185015689953,
+              "accuracy": 0.7923875432525952
+            }
+          ]
+        }
+      },
+      "deterministic_adaptive": {
+        "missions": 500,
+        "task_on_time_rate": 0.2911807580174927,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.3424335803085803,
+          "std": 0.16275133727756771,
+          "ci95": 0.014265783700400167
+        },
+        "distance": {
+          "mean": 46.010487783817155,
+          "std": 3.936181468467255,
+          "ci95": 0.3450215179424949
+        },
+        "elapsed_time": {
+          "mean": 241.3337522829312,
+          "std": 23.393946587247434,
+          "ci95": 2.0505698293785115
+        },
+        "trips": {
+          "mean": 3.342,
+          "std": 0.4873510254878799,
+          "ci95": 0.042718200858289174
+        },
+        "calibration": {
+          "count": 2744,
+          "brier": 0.06789358466936435,
+          "ece": 0.07123572140087996,
+          "nll": 0.26562886622259774,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1670,
+              "confidence": 0.0004076403888594114,
+              "accuracy": 0.0005988023952095808
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 6,
+              "confidence": 0.1380328233228311,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 2,
+              "confidence": 0.23986243984468752,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 1,
+              "confidence": 0.3655681988885234,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 1,
+              "confidence": 0.4258664881147731,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 45,
+              "confidence": 0.546329470874175,
+              "accuracy": 0.2222222222222222
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 49,
+              "confidence": 0.6524867343315427,
+              "accuracy": 0.16326530612244897
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 61,
+              "confidence": 0.7523162568895575,
+              "accuracy": 0.32786885245901637
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 95,
+              "confidence": 0.8532022772717294,
+              "accuracy": 0.3894736842105263
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 814,
+              "confidence": 0.9920762141082548,
+              "accuracy": 0.8882063882063882
+            }
+          ]
+        }
+      },
+      "prometa_fixed": {
+        "missions": 500,
+        "task_on_time_rate": 0.29518950437317787,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.3593940337440338,
+          "std": 0.16777061475595137,
+          "ci95": 0.014705742769472471
+        },
+        "distance": {
+          "mean": 47.49473870069208,
+          "std": 4.767595636965973,
+          "ci95": 0.41789818299270315
+        },
+        "elapsed_time": {
+          "mean": 247.33281337724594,
+          "std": 26.331736624337545,
+          "ci95": 2.308078479859472
+        },
+        "trips": {
+          "mean": 3.468,
+          "std": 0.5455008178587537,
+          "ci95": 0.04781525489214506
+        },
+        "calibration": {
+          "count": 2744,
+          "brier": 0.0951235159308071,
+          "ece": 0.1059315994931613,
+          "nll": 0.4817687698357705,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1578,
+              "confidence": 0.0005655470849368367,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 9,
+              "confidence": 0.15129238716500784,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 10,
+              "confidence": 0.2467758904494905,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 9,
+              "confidence": 0.3279979058093308,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 14,
+              "confidence": 0.4616226852277462,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 16,
+              "confidence": 0.5429625262493719,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 18,
+              "confidence": 0.6585939928711031,
+              "accuracy": 0.05555555555555555
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 41,
+              "confidence": 0.7511494179381414,
+              "accuracy": 0.07317073170731707
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 49,
+              "confidence": 0.8555956574245744,
+              "accuracy": 0.12244897959183673
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1000,
+              "confidence": 0.9932763809338142,
+              "accuracy": 0.8
+            }
+          ]
+        }
+      },
+      "prometa": {
+        "missions": 500,
+        "task_on_time_rate": 0.3170553935860058,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.3900558497058497,
+          "std": 0.15700856067806926,
+          "ci95": 0.013762407137242081
+        },
+        "distance": {
+          "mean": 47.708306399578476,
+          "std": 4.811998256595747,
+          "ci95": 0.42179024420685574
+        },
+        "elapsed_time": {
+          "mean": 248.60478333718842,
+          "std": 26.547224795457083,
+          "ci95": 2.3269668508591113
+        },
+        "trips": {
+          "mean": 3.504,
+          "std": 0.5921869390162898,
+          "ci95": 0.051907473840295495
+        },
+        "calibration": {
+          "count": 2744,
+          "brier": 0.05731829343824295,
+          "ece": 0.0590185997021174,
+          "nll": 0.2622370011771955,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1651,
+              "confidence": 0.0006061961880364743,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 9,
+              "confidence": 0.14078071316764465,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 10,
+              "confidence": 0.24830273706476785,
+              "accuracy": 0.3
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 12,
+              "confidence": 0.3488067215387034,
+              "accuracy": 0.16666666666666666
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 6,
+              "confidence": 0.43086735465056414,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 14,
+              "confidence": 0.5560995062858194,
+              "accuracy": 0.21428571428571427
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 23,
+              "confidence": 0.6513055395814392,
+              "accuracy": 0.2608695652173913
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 32,
+              "confidence": 0.7538617720350427,
+              "accuracy": 0.34375
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 55,
+              "confidence": 0.8502076511205032,
+              "accuracy": 0.3090909090909091
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 932,
+              "confidence": 0.9932842337197525,
+              "accuracy": 0.8884120171673819
+            }
+          ]
+        }
+      },
+      "prometa_single": {
+        "missions": 500,
+        "task_on_time_rate": 0.30466472303207,
+        "mission_on_time_rate": 0.0,
+        "on_time_priority_utility": {
+          "mean": 0.3823465395715396,
+          "std": 0.13165459210826252,
+          "ci95": 0.011540033806160028
+        },
+        "distance": {
+          "mean": 57.782788473003755,
+          "std": 5.325574414306535,
+          "ci95": 0.4668071792572232
+        },
+        "elapsed_time": {
+          "mean": 290.17440111857746,
+          "std": 29.93625805767028,
+          "ci95": 2.624028713949921
+        },
+        "trips": {
+          "mean": 5.488,
+          "std": 0.5003565862730837,
+          "ci95": 0.04385818852393704
+        },
+        "calibration": {
+          "count": 2744,
+          "brier": 0.022782796124212572,
+          "ece": 0.019069048209659864,
+          "nll": 0.087913020115779,
+          "bins": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 1799,
+              "confidence": 0.0008623178111240435,
+              "accuracy": 0.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 11,
+              "confidence": 0.14091393408281122,
+              "accuracy": 0.2727272727272727
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.30000000000000004,
+              "count": 14,
+              "confidence": 0.2439005781128207,
+              "accuracy": 0.07142857142857142
+            },
+            {
+              "lower": 0.30000000000000004,
+              "upper": 0.4,
+              "count": 15,
+              "confidence": 0.34745948255777775,
+              "accuracy": 0.4
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 15,
+              "confidence": 0.44639872828952676,
+              "accuracy": 0.26666666666666666
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6000000000000001,
+              "count": 15,
+              "confidence": 0.5581342324477692,
+              "accuracy": 0.3333333333333333
+            },
+            {
+              "lower": 0.6000000000000001,
+              "upper": 0.7000000000000001,
+              "count": 14,
+              "confidence": 0.6443245637985896,
+              "accuracy": 0.42857142857142855
+            },
+            {
+              "lower": 0.7000000000000001,
+              "upper": 0.8,
+              "count": 18,
+              "confidence": 0.7498657137833299,
+              "accuracy": 0.6666666666666666
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 30,
+              "confidence": 0.8502010329405079,
+              "accuracy": 0.5666666666666667
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 813,
+              "confidence": 0.995116044064253,
+              "accuracy": 0.9618696186961869
+            }
+          ]
+        }
+      }
+    }
+  },
+  "pooled_summary": {
+    "fcfs_single": {
+      "missions": 3000,
+      "task_on_time_rate": 0.261900234518603,
+      "mission_on_time_rate": 0.002,
+      "on_time_priority_utility": {
+        "mean": 0.27087107984607983,
+        "std": 0.16893573328619874,
+        "ci95": 0.006045287576782456
+      },
+      "distance": {
+        "mean": 55.273431585124236,
+        "std": 7.64289968828512,
+        "ci95": 0.27349765284950023
+      },
+      "elapsed_time": {
+        "mean": 251.6100687369632,
+        "std": 43.88064851927285,
+        "ci95": 1.5702488407548119
+      },
+      "trips": {
+        "mean": 5.259,
+        "std": 0.7862092861831129,
+        "ci95": 0.028134137982885006
+      },
+      "calibration": {
+        "count": 15777,
+        "brier": 0.019976220074668392,
+        "ece": 0.021041514545898338,
+        "nll": 0.1121281236886024,
+        "bins": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 10980,
+            "confidence": 0.0012994225963295616,
+            "accuracy": 0.0
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 114,
+            "confidence": 0.14681613289783127,
+            "accuracy": 0.008771929824561403
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.30000000000000004,
+            "count": 81,
+            "confidence": 0.2528087576921732,
+            "accuracy": 0.06172839506172839
+          },
+          {
+            "lower": 0.30000000000000004,
+            "upper": 0.4,
+            "count": 77,
+            "confidence": 0.3492168373730351,
+            "accuracy": 0.12987012987012986
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 59,
+            "confidence": 0.4498087158618381,
+            "accuracy": 0.23728813559322035
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6000000000000001,
+            "count": 77,
+            "confidence": 0.5571424006918999,
+            "accuracy": 0.2727272727272727
+          },
+          {
+            "lower": 0.6000000000000001,
+            "upper": 0.7000000000000001,
+            "count": 68,
+            "confidence": 0.6531206764122299,
+            "accuracy": 0.39705882352941174
+          },
+          {
+            "lower": 0.7000000000000001,
+            "upper": 0.8,
+            "count": 77,
+            "confidence": 0.7457938643132105,
+            "accuracy": 0.4935064935064935
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 119,
+            "confidence": 0.8549905253427182,
+            "accuracy": 0.6470588235294118
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 4125,
+            "confidence": 0.9969888932675733,
+            "accuracy": 0.9549090909090909
+          }
+        ]
+      }
+    },
+    "spatial_greedy": {
+      "missions": 3000,
+      "task_on_time_rate": 0.392216517715662,
+      "mission_on_time_rate": 0.013333333333333334,
+      "on_time_priority_utility": {
+        "mean": 0.40092256678506677,
+        "std": 0.1876618457790733,
+        "ci95": 0.006715392906261933
+      },
+      "distance": {
+        "mean": 44.129482012048015,
+        "std": 5.391826916227965,
+        "ci95": 0.19294404824119615
+      },
+      "elapsed_time": {
+        "mean": 207.44699557908865,
+        "std": 33.27579231293124,
+        "ci95": 1.1907589351517636
+      },
+      "trips": {
+        "mean": 2.787,
+        "std": 0.4094959042919444,
+        "ci95": 0.014653622740462733
+      },
+      "calibration": {
+        "count": 15777,
+        "brier": 0.029740623926309613,
+        "ece": 0.0332792536487333,
+        "nll": 0.1441700810486629,
+        "bins": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 8683,
+            "confidence": 0.0015939698058350016,
+            "accuracy": 0.0
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 141,
+            "confidence": 0.14466011037317145,
+            "accuracy": 0.0
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.30000000000000004,
+            "count": 88,
+            "confidence": 0.2444976551709373,
+            "accuracy": 0.056818181818181816
+          },
+          {
+            "lower": 0.30000000000000004,
+            "upper": 0.4,
+            "count": 68,
+            "confidence": 0.353208803246733,
+            "accuracy": 0.08823529411764706
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 69,
+            "confidence": 0.4480774813327312,
+            "accuracy": 0.17391304347826086
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6000000000000001,
+            "count": 75,
+            "confidence": 0.5450242814333163,
+            "accuracy": 0.21333333333333335
+          },
+          {
+            "lower": 0.6000000000000001,
+            "upper": 0.7000000000000001,
+            "count": 86,
+            "confidence": 0.6540295077399435,
+            "accuracy": 0.313953488372093
+          },
+          {
+            "lower": 0.7000000000000001,
+            "upper": 0.8,
+            "count": 98,
+            "confidence": 0.7548989088324245,
+            "accuracy": 0.2653061224489796
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 146,
+            "confidence": 0.8537822379464476,
+            "accuracy": 0.4383561643835616
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 6323,
+            "confidence": 0.9974066538609381,
+            "accuracy": 0.9539775423058675
+          }
+        ]
+      }
+    },
+    "edf": {
+      "missions": 3000,
+      "task_on_time_rate": 0.3197059009951195,
+      "mission_on_time_rate": 0.016,
+      "on_time_priority_utility": {
+        "mean": 0.3323118820993821,
+        "std": 0.20021271775305394,
+        "ci95": 0.007164520091767161
+      },
+      "distance": {
+        "mean": 46.33955329625311,
+        "std": 6.490600924910009,
+        "ci95": 0.2322631711713576
+      },
+      "elapsed_time": {
+        "mean": 215.8808509398637,
+        "std": 37.68868582840318,
+        "ci95": 1.3486723015415243
+      },
+      "trips": {
+        "mean": 2.787,
+        "std": 0.4094959042919444,
+        "ci95": 0.014653622740462733
+      },
+      "calibration": {
+        "count": 15777,
+        "brier": 0.04275001666593533,
+        "ece": 0.04587905361270363,
+        "nll": 0.20048791168482188,
+        "bins": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 9480,
+            "confidence": 0.001648111338720396,
+            "accuracy": 0.0
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 180,
+            "confidence": 0.1493154023864228,
+            "accuracy": 0.016666666666666666
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.30000000000000004,
+            "count": 130,
+            "confidence": 0.24818840575121437,
+            "accuracy": 0.07692307692307693
+          },
+          {
+            "lower": 0.30000000000000004,
+            "upper": 0.4,
+            "count": 94,
+            "confidence": 0.3517067690733503,
+            "accuracy": 0.10638297872340426
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 85,
+            "confidence": 0.44809981359488116,
+            "accuracy": 0.16470588235294117
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6000000000000001,
+            "count": 96,
+            "confidence": 0.554467190520638,
+            "accuracy": 0.2604166666666667
+          },
+          {
+            "lower": 0.6000000000000001,
+            "upper": 0.7000000000000001,
+            "count": 142,
+            "confidence": 0.6493203950180413,
+            "accuracy": 0.3028169014084507
+          },
+          {
+            "lower": 0.7000000000000001,
+            "upper": 0.8,
+            "count": 139,
+            "confidence": 0.7516400581791364,
+            "accuracy": 0.37410071942446044
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 213,
+            "confidence": 0.8527691365418504,
+            "accuracy": 0.4647887323943662
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 5218,
+            "confidence": 0.99470475415447,
+            "accuracy": 0.9175929474894595
+          }
+        ]
+      }
+    },
+    "deterministic_rh": {
+      "missions": 3000,
+      "task_on_time_rate": 0.414717626925271,
+      "mission_on_time_rate": 0.015,
+      "on_time_priority_utility": {
+        "mean": 0.46589877252377254,
+        "std": 0.21713998105876484,
+        "ci95": 0.007770254429792492
+      },
+      "distance": {
+        "mean": 44.81676639967119,
+        "std": 5.792248986925618,
+        "ci95": 0.20727296801660633
+      },
+      "elapsed_time": {
+        "mean": 210.11039958924016,
+        "std": 34.21997818414727,
+        "ci95": 1.2245461926277528
+      },
+      "trips": {
+        "mean": 3.1426666666666665,
+        "std": 0.6601450492512277,
+        "ci95": 0.023622987200416744
+      },
+      "calibration": {
+        "count": 15777,
+        "brier": 0.06161603279577851,
+        "ece": 0.06008574855271384,
+        "nll": 0.25266875592368726,
+        "bins": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 7734,
+            "confidence": 0.00066546768525613,
+            "accuracy": 0.0
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 51,
+            "confidence": 0.15385055995216196,
+            "accuracy": 0.0
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.30000000000000004,
+            "count": 31,
+            "confidence": 0.2520513963140909,
+            "accuracy": 0.0
+          },
+          {
+            "lower": 0.30000000000000004,
+            "upper": 0.4,
+            "count": 36,
+            "confidence": 0.34829494144484696,
+            "accuracy": 0.027777777777777776
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 21,
+            "confidence": 0.4469676707642861,
+            "accuracy": 0.2857142857142857
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6000000000000001,
+            "count": 311,
+            "confidence": 0.5463651451435556,
+            "accuracy": 0.2861736334405145
+          },
+          {
+            "lower": 0.6000000000000001,
+            "upper": 0.7000000000000001,
+            "count": 330,
+            "confidence": 0.6516931841775429,
+            "accuracy": 0.3424242424242424
+          },
+          {
+            "lower": 0.7000000000000001,
+            "upper": 0.8,
+            "count": 357,
+            "confidence": 0.7517078889838616,
+            "accuracy": 0.453781512605042
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 479,
+            "confidence": 0.8537643777453222,
+            "accuracy": 0.5302713987473904
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 6427,
+            "confidence": 0.9936128913632412,
+            "accuracy": 0.9208028629220476
+          }
+        ]
+      }
+    },
+    "deterministic_adaptive": {
+      "missions": 3000,
+      "task_on_time_rate": 0.4300564112315396,
+      "mission_on_time_rate": 0.015,
+      "on_time_priority_utility": {
+        "mean": 0.4853001221001221,
+        "std": 0.21044932372996542,
+        "ci95": 0.007530832332149141
+      },
+      "distance": {
+        "mean": 44.908948115654155,
+        "std": 5.798835982173022,
+        "ci95": 0.2075086806143076
+      },
+      "elapsed_time": {
+        "mean": 210.24652029484005,
+        "std": 34.141925273698256,
+        "ci95": 1.2217531050986046
+      },
+      "trips": {
+        "mean": 3.1536666666666666,
+        "std": 0.6634756631111165,
+        "ci95": 0.02374217168672157
+      },
+      "calibration": {
+        "count": 15777,
+        "brier": 0.041629964487386026,
+        "ece": 0.029924830585386357,
+        "nll": 0.16562799267880396,
+        "bins": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 7961,
+            "confidence": 0.0006686233567705619,
+            "accuracy": 0.0005024494410249969
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 62,
+            "confidence": 0.14748105107079418,
+            "accuracy": 0.03225806451612903
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.30000000000000004,
+            "count": 36,
+            "confidence": 0.24702312425559197,
+            "accuracy": 0.05555555555555555
+          },
+          {
+            "lower": 0.30000000000000004,
+            "upper": 0.4,
+            "count": 28,
+            "confidence": 0.35504259958937673,
+            "accuracy": 0.17857142857142858
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 21,
+            "confidence": 0.45366305921377886,
+            "accuracy": 0.38095238095238093
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6000000000000001,
+            "count": 299,
+            "confidence": 0.5508080432812746,
+            "accuracy": 0.4214046822742475
+          },
+          {
+            "lower": 0.6000000000000001,
+            "upper": 0.7000000000000001,
+            "count": 340,
+            "confidence": 0.6496917782816678,
+            "accuracy": 0.5088235294117647
+          },
+          {
+            "lower": 0.7000000000000001,
+            "upper": 0.8,
+            "count": 363,
+            "confidence": 0.7512286185049144,
+            "accuracy": 0.6225895316804407
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 478,
+            "confidence": 0.8531418203538124,
+            "accuracy": 0.6548117154811716
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 6189,
+            "confidence": 0.9934095619207518,
+            "accuracy": 0.9575052512522216
+          }
+        ]
+      }
+    },
+    "prometa_fixed": {
+      "missions": 3000,
+      "task_on_time_rate": 0.4396273055714014,
+      "mission_on_time_rate": 0.015333333333333332,
+      "on_time_priority_utility": {
+        "mean": 0.5047109358234358,
+        "std": 0.2087814961262382,
+        "ci95": 0.00747114988784385
+      },
+      "distance": {
+        "mean": 46.66990630395369,
+        "std": 6.170675775660341,
+        "ci95": 0.220814796735484
+      },
+      "elapsed_time": {
+        "mean": 217.2051846931164,
+        "std": 35.976424359273956,
+        "ci95": 1.2873998117835757
+      },
+      "trips": {
+        "mean": 3.4103333333333334,
+        "std": 0.618132066233415,
+        "ci95": 0.022119571911296824
+      },
+      "calibration": {
+        "count": 15777,
+        "brier": 0.048742864152724136,
+        "ece": 0.049982973260642355,
+        "nll": 0.2375235042941722,
+        "bins": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 7593,
+            "confidence": 0.0011771954554846108,
+            "accuracy": 0.00013170025023047545
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 106,
+            "confidence": 0.14537652962588515,
+            "accuracy": 0.009433962264150943
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.30000000000000004,
+            "count": 85,
+            "confidence": 0.2525241166833373,
+            "accuracy": 0.047058823529411764
+          },
+          {
+            "lower": 0.30000000000000004,
+            "upper": 0.4,
+            "count": 83,
+            "confidence": 0.34553425409789806,
+            "accuracy": 0.0963855421686747
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 75,
+            "confidence": 0.4523254281638469,
+            "accuracy": 0.17333333333333334
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6000000000000001,
+            "count": 112,
+            "confidence": 0.5469290472849196,
+            "accuracy": 0.20535714285714285
+          },
+          {
+            "lower": 0.6000000000000001,
+            "upper": 0.7000000000000001,
+            "count": 124,
+            "confidence": 0.6530380203340383,
+            "accuracy": 0.3709677419354839
+          },
+          {
+            "lower": 0.7000000000000001,
+            "upper": 0.8,
+            "count": 184,
+            "confidence": 0.7552307958669554,
+            "accuracy": 0.4076086956521739
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 303,
+            "confidence": 0.8555099175655853,
+            "accuracy": 0.528052805280528
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 7112,
+            "confidence": 0.9949029770106291,
+            "accuracy": 0.9287120359955006
+          }
+        ]
+      }
+    },
+    "prometa": {
+      "missions": 3000,
+      "task_on_time_rate": 0.45008556759840274,
+      "mission_on_time_rate": 0.015333333333333332,
+      "on_time_priority_utility": {
+        "mean": 0.5186089239464239,
+        "std": 0.20009221916594322,
+        "ci95": 0.007160208105205702
+      },
+      "distance": {
+        "mean": 46.79929796000939,
+        "std": 6.195951319935624,
+        "ci95": 0.2217192704713331
+      },
+      "elapsed_time": {
+        "mean": 217.7048409593585,
+        "std": 36.142636236789954,
+        "ci95": 1.293347627433441
+      },
+      "trips": {
+        "mean": 3.436,
+        "std": 0.6229232251635424,
+        "ci95": 0.022291021331708204
+      },
+      "calibration": {
+        "count": 15777,
+        "brier": 0.032544915316748205,
+        "ece": 0.02496763770296208,
+        "nll": 0.15586661943887428,
+        "bins": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 7832,
+            "confidence": 0.001206031208253904,
+            "accuracy": 0.0006384065372829418
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 108,
+            "confidence": 0.14682996337270776,
+            "accuracy": 0.08333333333333333
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.30000000000000004,
+            "count": 86,
+            "confidence": 0.2471593031907925,
+            "accuracy": 0.1744186046511628
+          },
+          {
+            "lower": 0.30000000000000004,
+            "upper": 0.4,
+            "count": 67,
+            "confidence": 0.34931459557110206,
+            "accuracy": 0.16417910447761194
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 79,
+            "confidence": 0.4458116422645456,
+            "accuracy": 0.34177215189873417
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6000000000000001,
+            "count": 108,
+            "confidence": 0.5540793611776044,
+            "accuracy": 0.42592592592592593
+          },
+          {
+            "lower": 0.6000000000000001,
+            "upper": 0.7000000000000001,
+            "count": 135,
+            "confidence": 0.6532190092884288,
+            "accuracy": 0.5481481481481482
+          },
+          {
+            "lower": 0.7000000000000001,
+            "upper": 0.8,
+            "count": 164,
+            "confidence": 0.7532271441435932,
+            "accuracy": 0.6402439024390244
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 297,
+            "confidence": 0.85208140398275,
+            "accuracy": 0.6565656565656566
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 6901,
+            "confidence": 0.9947992586541399,
+            "accuracy": 0.9584118243732792
+          }
+        ]
+      }
+    },
+    "prometa_single": {
+      "missions": 3000,
+      "task_on_time_rate": 0.41921784876719276,
+      "mission_on_time_rate": 0.003,
+      "on_time_priority_utility": {
+        "mean": 0.5079331894956896,
+        "std": 0.17193123361737045,
+        "ci95": 0.00615248017947239
+      },
+      "distance": {
+        "mean": 55.494716595054825,
+        "std": 7.7314085308019305,
+        "ci95": 0.27666490110239533
+      },
+      "elapsed_time": {
+        "mean": 251.95689049252672,
+        "std": 43.843965324879406,
+        "ci95": 1.56893614950217
+      },
+      "trips": {
+        "mean": 5.259,
+        "std": 0.7862092861831129,
+        "ci95": 0.028134137982885006
+      },
+      "calibration": {
+        "count": 15777,
+        "brier": 0.018191902929892166,
+        "ece": 0.008914104425148974,
+        "nll": 0.09496612076449115,
+        "bins": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 8675,
+            "confidence": 0.000981273339566692,
+            "accuracy": 0.001037463976945245
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 80,
+            "confidence": 0.14359503924896405,
+            "accuracy": 0.15
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.30000000000000004,
+            "count": 77,
+            "confidence": 0.2489367521865088,
+            "accuracy": 0.15584415584415584
+          },
+          {
+            "lower": 0.30000000000000004,
+            "upper": 0.4,
+            "count": 66,
+            "confidence": 0.348020052123822,
+            "accuracy": 0.3484848484848485
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 59,
+            "confidence": 0.4477326990998592,
+            "accuracy": 0.3220338983050847
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6000000000000001,
+            "count": 88,
+            "confidence": 0.5572653199413339,
+            "accuracy": 0.5340909090909091
+          },
+          {
+            "lower": 0.6000000000000001,
+            "upper": 0.7000000000000001,
+            "count": 104,
+            "confidence": 0.6502472580887085,
+            "accuracy": 0.625
+          },
+          {
+            "lower": 0.7000000000000001,
+            "upper": 0.8,
+            "count": 132,
+            "confidence": 0.751354260808234,
+            "accuracy": 0.7348484848484849
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 179,
+            "confidence": 0.8533201165910647,
+            "accuracy": 0.8100558659217877
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 6317,
+            "confidence": 0.9965861663540608,
+            "accuracy": 0.9791040050656957
+          }
+        ]
+      }
+    }
+  },
+  "pooled_paired_comparisons": {
+    "fcfs_single": {
+      "task_on_time_rate": {
+        "benefit_mean": 0.18939444444444448,
+        "benefit_ci95": [
+          0.18378875,
+          0.19493888888888886
+        ],
+        "wilcoxon_one_sided_p": 0.0,
+        "holm_p": 0.0,
+        "rank_biserial": 0.9539930555555556
+      },
+      "on_time_priority_utility": {
+        "benefit_mean": 0.24773784410034408,
+        "benefit_ci95": [
+          0.24142981518481518,
+          0.2544093667443667
+        ],
+        "wilcoxon_one_sided_p": 0.0,
+        "holm_p": 0.0,
+        "rank_biserial": 0.9406410763751484
+      },
+      "distance": {
+        "benefit_mean": 8.474133625114858,
+        "benefit_ci95": [
+          8.328532016145925,
+          8.628136058992395
+        ],
+        "wilcoxon_one_sided_p": 0.0,
+        "holm_p": 0.0,
+        "rank_biserial": 0.9593333333333334
+      }
+    },
+    "spatial_greedy": {
+      "task_on_time_rate": {
+        "benefit_mean": 0.058133333333333335,
+        "benefit_ci95": [
+          0.05337125,
+          0.06260083333333333
+        ],
+        "wilcoxon_one_sided_p": 2.5882266839456915e-104,
+        "holm_p": 3.623517357523968e-103,
+        "rank_biserial": 0.6851996867658575
+      },
+      "on_time_priority_utility": {
+        "benefit_mean": 0.11768635716135717,
+        "benefit_ci95": [
+          0.11182599978724977,
+          0.1228689612008362
+        ],
+        "wilcoxon_one_sided_p": 6.121353696855658e-228,
+        "holm_p": 9.182030545283486e-227,
+        "rank_biserial": 0.815859499733901
+      },
+      "distance": {
+        "benefit_mean": -2.669815947961373,
+        "benefit_ci95": [
+          -2.80146402933792,
+          -2.5288926098246263
+        ],
+        "wilcoxon_one_sided_p": 1.0,
+        "holm_p": 1.0,
+        "rank_biserial": -0.6049382716049383
+      }
+    },
+    "edf": {
+      "task_on_time_rate": {
+        "benefit_mean": 0.12842777777777778,
+        "benefit_ci95": [
+          0.12345541666666666,
+          0.1336001388888889
+        ],
+        "wilcoxon_one_sided_p": 6.419891833614943e-256,
+        "holm_p": 1.0271826933783909e-254,
+        "rank_biserial": 0.9228619340413639
+      },
+      "on_time_priority_utility": {
+        "benefit_mean": 0.18629704184704185,
+        "benefit_ci95": [
+          0.17995158733627487,
+          0.19271776589151596
+        ],
+        "wilcoxon_one_sided_p": 0.0,
+        "holm_p": 0.0,
+        "rank_biserial": 0.9236854350860866
+      },
+      "distance": {
+        "benefit_mean": -0.4597446637562715,
+        "benefit_ci95": [
+          -0.6076687393959704,
+          -0.30476631332456267
+        ],
+        "wilcoxon_one_sided_p": 0.9999999998869475,
+        "holm_p": 1.0,
+        "rank_biserial": -0.09806629834254144
+      }
+    },
+    "deterministic_rh": {
+      "task_on_time_rate": {
+        "benefit_mean": 0.03637777777777777,
+        "benefit_ci95": [
+          0.032350000000000004,
+          0.04011722222222222
+        ],
+        "wilcoxon_one_sided_p": 3.201090635258061e-58,
+        "holm_p": 3.841308762309673e-57,
+        "rank_biserial": 0.5955882352941176
+      },
+      "on_time_priority_utility": {
+        "benefit_mean": 0.052710151422651425,
+        "benefit_ci95": [
+          0.0482028171943797,
+          0.057365132968882966
+        ],
+        "wilcoxon_one_sided_p": 2.1063936680408736e-91,
+        "holm_p": 2.7383117684531357e-90,
+        "rank_biserial": 0.635978835978836
+      },
+      "distance": {
+        "benefit_mean": -1.9825315603381999,
+        "benefit_ci95": [
+          -2.104285225505107,
+          -1.8542432727898737
+        ],
+        "wilcoxon_one_sided_p": 1.0,
+        "holm_p": 1.0,
+        "rank_biserial": -0.5684647302904564
+      }
+    },
+    "deterministic_adaptive": {
+      "task_on_time_rate": {
+        "benefit_mean": 0.020833333333333332,
+        "benefit_ci95": [
+          0.017233055555555554,
+          0.024311805555555555
+        ],
+        "wilcoxon_one_sided_p": 8.322741441168511e-28,
+        "holm_p": 8.322741441168512e-27,
+        "rank_biserial": 0.44884488448844884
+      },
+      "on_time_priority_utility": {
+        "benefit_mean": 0.033308801846301854,
+        "benefit_ci95": [
+          0.02922635103322603,
+          0.03740916837791838
+        ],
+        "wilcoxon_one_sided_p": 3.251552065213085e-50,
+        "holm_p": 3.576707271734394e-49,
+        "rank_biserial": 0.5386779184247539
+      },
+      "distance": {
+        "benefit_mean": -1.8903498443552313,
+        "benefit_ci95": [
+          -2.0091357713809916,
+          -1.7653758431321163
+        ],
+        "wilcoxon_one_sided_p": 1.0,
+        "holm_p": 1.0,
+        "rank_biserial": -0.5847047434656341
+      }
+    },
+    "prometa_fixed": {
+      "task_on_time_rate": {
+        "benefit_mean": 0.010594444444444445,
+        "benefit_ci95": [
+          0.008338472222222223,
+          0.012839027777777777
+        ],
+        "wilcoxon_one_sided_p": 6.296109112938549e-18,
+        "holm_p": 4.407276379056984e-17,
+        "rank_biserial": 0.5916666666666667
+      },
+      "on_time_priority_utility": {
+        "benefit_mean": 0.013897988122988125,
+        "benefit_ci95": [
+          0.011142675981425982,
+          0.016686612322862317
+        ],
+        "wilcoxon_one_sided_p": 1.974858686105577e-23,
+        "holm_p": 1.5798869488844616e-22,
+        "rank_biserial": 0.5341614906832298
+      },
+      "distance": {
+        "benefit_mean": -0.12939165605568675,
+        "benefit_ci95": [
+          -0.19504333469846602,
+          -0.060338539285912575
+        ],
+        "wilcoxon_one_sided_p": 0.9999450496587275,
+        "holm_p": 1.0,
+        "rank_biserial": -0.14285714285714285
+      }
+    },
+    "prometa_single": {
+      "task_on_time_rate": {
+        "benefit_mean": 0.0305,
+        "benefit_ci95": [
+          0.025138611111111115,
+          0.03571680555555556
+        ],
+        "wilcoxon_one_sided_p": 2.0382339854953064e-24,
+        "holm_p": 1.834410586945776e-23,
+        "rank_biserial": 0.3780043699927167
+      },
+      "on_time_priority_utility": {
+        "benefit_mean": 0.010675734450734452,
+        "benefit_ci95": [
+          0.004634270602083103,
+          0.016544951206201204
+        ],
+        "wilcoxon_one_sided_p": 2.857090799512358e-05,
+        "holm_p": 0.00017142544797074148,
+        "rank_biserial": 0.20865533230293662
+      },
+      "distance": {
+        "benefit_mean": 8.695418635045447,
+        "benefit_ci95": [
+          8.547771238613239,
+          8.844664333374787
+        ],
+        "wilcoxon_one_sided_p": 0.0,
+        "holm_p": 0.0,
+        "rank_biserial": 0.9752921535893155
+      }
+    }
+  }
+}

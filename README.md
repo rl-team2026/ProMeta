@@ -1,8 +1,9 @@
-# ProMeta: Probabilistic Meta-Cognitive Replanning for Dual-Arm Cafe Service Robots
+# ProMeta: Risk-Aware Capacity Scheduling for Dynamic Cafe-Service Workflows
 
 <div align="center">
 
-**A full-stack autonomous robot system for cafe table delivery — from LLM dialogue to physical cup placement.**
+**A reproducible event-driven scheduling benchmark with ROS 2, stereo vision,
+and dual-arm interfaces retained as implementation context.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)]()
@@ -14,7 +15,12 @@
 
 ## Abstract
 
-We present an integrated autonomous service robot system that performs end-to-end cafe delivery: a customer issues a natural language order (e.g., "send an iced coffee to table 3"), and the robot autonomously navigates to the bar, locates and grasps the target cup via stereo vision, delivers it to the specified table, and returns. The system addresses key challenges in **transparent object detection**, **dual-model disambiguation**, **multi-cup carrying with spatial-temporal optimization**, and **probabilistic time-aware replanning**.
+ProMeta is a capacity-aware rolling planner for dynamic cafe-service orders.
+It enumerates feasible ordered batches, predicts each released order's on-time
+probability, and updates separate navigation and service-duration scales from
+observed action times. The primary evidence is a controlled event-driven
+simulation study; the ROS 2, stereo-vision, and dual-arm modules provide
+implementation context and do not establish physical deployment reliability.
 
 ---
 
@@ -51,16 +57,25 @@ Transparent/semi-transparent cups (e.g., iced coffee cups) present a fundamental
 - **Stage 1 (Coarse)**: YOLO provides initial bounding box estimation
 - **Stage 2 (Fine)**: Otsu thresholding + morphological contour extraction within the ROI refines the center to the **contour centroid**, which better reflects the actual cup body position
 
-This approach achieves sub-pixel center accuracy and naturally handles the **centroid offset** caused by transparent liquid surfaces (measured ~0.12m in world coordinates), which would cause systematic grasping failure if using the bounding box center directly.
+On the held-out ice-cup session, contour refinement reduces mean 3D error from
+34.77 mm to 29.66 mm and removes the bbox-center outlier. Material offsets are
+estimated from a separate calibration session; a fixed cross-session offset is
+not assumed.
 
 ### 2. Dual-Model Voting for Cup Type Disambiguation
 
 A single YOLO model often confuses cup types (hot vs. ice) when they share similar shapes. We introduce a **dual-model voting mechanism**:
 
-- Load both the target cup model and the "other" cup model
-- For each detection, compute the **confidence ratio**: `target_conf / max(other_conf, ε)`
-- Only accept detections where the target model is significantly more confident than the other model
-- This effectively eliminates cross-type false positives without requiring a multi-class detector
+- Load both the target cup model and the contrastive cup model
+- Normalize each response using its positive-session calibration scale
+- Fuse the normalized model support with a material appearance score computed
+  from saturated brown/blue pixels in the candidate ROI
+- Reject candidates whose fused evidence is below the configured threshold
+
+Raw confidences from separately trained one-class detectors are not directly
+comparable. On the independent ice-cup session, raw comparison fails on all 100
+images, whereas the calibrated dual-evidence rule recovers all 100. An
+independent hot-cup session is still required for balanced test accuracy.
 
 ### 3. Spatial-Temporal RL Scheduler with Multi-Cup Carrying
 
@@ -70,12 +85,10 @@ We formulate the multi-order delivery problem as an MDP and train a DQN agent to
 - **Spatial awareness**: Sinusoidal spatial embeddings encode table positions and zone clustering, enabling the agent to learn that same-side tables should be served consecutively
 - **Temporal awareness**: Deadline-urgency features drive priority decisions
 
-| Strategy | Same-side Tables | Distance Saved |
-|----------|-----------------|---------------|
-| Sequential (baseline) | bar → T2 → bar → T3 | — |
-| RL (ours) | bar(2 cups) → T2 → T3 | **40.9%** |
-
-*Table 2→Table 3 same-side: 3.65m direct vs. 6.18m via bar detour*
+The revision benchmark trains five independent Double DQN agents and evaluates
+all methods on the same 200 held-out task sets. Double DQN reduces mean distance
+by 13.14% relative to sequential delivery, but is 3.99% longer than the strong
+spatial-greedy baseline and 8.31% above an exact distance lower bound.
 
 ### 4. Probabilistic Time Prediction with Online Replanning
 
@@ -120,10 +133,10 @@ Left/Right Images ──→ YOLO Detection ──→ Dual-Model Voting ──→
 
 | Component | Design |
 |-----------|--------|
-| **State (58-dim)** | Current location (8) + carried cups info (16) + remaining tasks (6) + distance features (8) + spatial embedding (16) + meta features (4) |
-| **Action** | 8 discrete: {home, bar, table1-6} |
-| **Reward** | Delivery completion (+20), same-side bonus (+5), en-route bonus (+3), distance cost (-d/10), invalid action (-5) |
-| **Network** | DQN with 128-dim hidden layers, experience replay (10K buffer), target network update every 10 steps |
+| **State (64-dim)** | Location (8) + pending counts (6) + carried flags (6) + cup types (12) + deadline slack (6) + distances (8) + relative table coordinates (12) + load one-hot (3) + global meta-features (3) |
+| **Action (14)** | Navigation to home/bar/table1--6 (8) + explicit pickup for table1--6 (6) |
+| **Reward** | Delivery (+10), on-time (+8)/late (-8), completion (+5), pickup (+0.5), full-load (+1), same-side (+1), distance cost (-0.2d), invalid (-5), step (-0.05) |
+| **Network** | Masked Double DQN with two 256-unit hidden layers, replay buffer, held-out validation, and target-network updates |
 
 ---
 
@@ -229,26 +242,56 @@ python experiment.py
 
 # Train RL agent first, then run experiments
 python experiment.py --train --episodes 1000
+
+# Run the primary six-regime dynamic benchmark (3000 missions)
+cd ..
+python integration/dynamic_simulation_benchmark.py \
+  --missions-per-regime 500 \
+  --output integration/artifacts/revision/dynamic_simulation_benchmark.json
+python integration/analyze_dynamic_simulation.py
+
+# Fit platform timing records and run scale/transfer experiments
+python integration/validate_duration_history.py
+python integration/scalable_simulation_benchmark.py
+python integration/analyze_scalable_benchmark.py
+
+# Run the regression and determinism tests
+python -m unittest integration.tests.test_revision_core
 ```
+
+The large raw benchmark records are versioned as compressed files under
+`integration/artifacts/revision/`. To inspect them without rerunning the
+experiments, decompress the required file, for example:
+
+```bash
+gzip -dk integration/artifacts/revision/dynamic_simulation_benchmark.json.gz
+```
+
+The uncompressed JSON files, model weights, per-seed training histories, and
+the duplicate `output/` bundle are intentionally excluded from Git.
 
 ---
 
 ## Experimental Results
 
-We evaluate three scheduling strategies across scenarios with varying spatial correlation:
+The primary benchmark contains 500 missions in each of six regimes and compares
+eight policies on the same tasks and action-duration realizations.
 
-| Scenario | Spatial Correlation | Sequential Distance | RL Distance | Improvement |
-|----------|-------------------|--------------------|-------------|-------------|
-| Same-side 2 tables | High | Baseline | — | **30-40%** |
-| Opposite-side 2 tables | Low | Baseline | — | **10-20%** |
-| Mixed 3 tables | Medium | Baseline | — | **20-30%** |
-| Same-side 3 tables | High | Baseline | — | **35-45%** |
-| 5 tables mixed | Complex | Baseline | — | **25-35%** |
+| Method | Tasks on time | Priority utility | Distance (m) | Brier | ECE |
+|--------|--------------:|-----------------:|-------------:|------:|----:|
+| Spatial-2 | 39.22% | 40.09% | **44.13** | - | - |
+| Deterministic RH + update | 43.01% | 48.53% | 44.91 | - | - |
+| ProMeta, fixed model | 43.96% | 50.47% | 46.67 | 0.049 | 0.050 |
+| **ProMeta** | **45.01%** | **51.86%** | 46.80 | **0.033** | **0.025** |
 
-Key findings:
-- **Spatial clustering is the dominant factor**: Same-side tables benefit most from multi-cup carrying
-- **RL learns TSP-like routing**: Greedy nearest-neighbor + same-side prioritization emerges naturally
-- **Bar round-trips are the bottleneck**: Reducing bar visits from N to ⌈N/2⌉ is the primary efficiency gain
+Relative to adaptive deterministic rolling horizon, ProMeta improves task
+on-time rate by 2.08 percentage points and priority utility by 3.33 points.
+Both paired effects remain significant after Holm correction over 21 pooled
+comparisons. Spatial-2 remains the distance leader, so the result is a
+timeliness-distance tradeoff rather than universal dominance.
+
+See `integration/artifacts/revision/EVIDENCE_MANIFEST.md` for the distinction
+between simulated, measured, and unsupported evidence.
 
 ---
 

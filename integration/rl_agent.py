@@ -1,47 +1,13 @@
-"""
-rl_agent.py — 强化学习智能体（多杯携带 + 时空感知）
+"""Capacity-aware spatio-temporal Double DQN for cafe delivery.
 
-核心升级:
-    1. 多杯携带: 机器人可同时携带最多2杯咖啡 (双臂)
-    2. 空间感知: RL 学会距离、拓扑、最短路径
-    3. 时间感知: RL 学会任务并行、减少往返、优化顺序
-    4. 时空嵌入: 状态向量融合语义+空间+可达性信息
-
-RL 问题建模:
-    状态 (State, 58维):
-        - 当前位置 one-hot (8维)
-        - 携带杯1信息 (8维: cup_type_onehot[2] + target_onehot[6])
-        - 携带杯2信息 (8维: 同上, 空手时全零)
-        - 待配送桌位 (6维: table1-6 是否仍有任务)
-        - 距离特征 (8维: 到各位置的归一化距离)
-        - 空间嵌入 (16维: sinusoidal + zone encoding)
-        - 元特征 (4维: 步数进度/待完成数/携带数/最近目标距离)
-
-    动作 (Action):
-        - 0-7: 选择下一个导航目标 (home, bar, table1-6)
-        - 到达 bar 时自动抓取待配送的杯 (最多2杯)
-        - 到达 table 时自动放置匹配的杯
-
-    奖励 (Reward):
-        - 完成配送: +20
-        - 多杯配送空间效率奖励: +5 (连续送同侧桌)
-        - 顺路奖励: +3 (目标在附近)
-        - 时间代价: -距离/10
-        - 无效动作: -5
-        - 全部完成效率奖励: +10
-
-关键实验结论:
-    单杯约束下, 总距离与顺序无关 (每次必须回吧台)
-    多杯约束下, RL 可学会空间优化:
-      - 同侧桌连续送 (table2→table3, 距离3.65m vs 绕吧台6.18m, 节省40%)
-      - 减少往返吧台次数
-      - 优先送近的桌, 再送远的桌
-
-使用:
-    python rl_agent.py --mode train --episodes 1000
-    python rl_agent.py --mode eval
+The environment exposes explicit pickup decisions.  A policy therefore
+chooses both which orders to batch at the bar and the order in which carried
+cups are delivered.  The fixed 64-dimensional state contains per-table order,
+cup-type, deadline, and relative-position features.  Action masks enforce the
+two-arm carrying capacity and are also applied to the Double DQN target.
 """
 
+import json
 import math
 import os
 import random
@@ -68,6 +34,18 @@ try:
 except ImportError:
     HAS_GYM = False
     print('[RL] 警告: Gymnasium 未安装，请运行: pip install gymnasium')
+
+
+def set_global_seed(seed: int, deterministic: bool = True):
+    """Seed Python, NumPy, and PyTorch for reproducible experiments."""
+    random.seed(seed)
+    np.random.seed(seed)
+    if HAS_TORCH:
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
+        if deterministic:
+            torch.use_deterministic_algorithms(True, warn_only=True)
 
 
 # ------------------------------------------------------------------ #
@@ -110,8 +88,13 @@ class CafeRLEnv:
 
     LOCATION_NAMES = ['home', 'bar', 'table1', 'table2',
                       'table3', 'table4', 'table5', 'table6']
+    PICKUP_ACTION_NAMES = [f'pick_table{i}' for i in range(1, 7)]
+    ACTION_NAMES = LOCATION_NAMES + PICKUP_ACTION_NAMES
     NUM_LOCATIONS = 8
+    NUM_ACTIONS = len(ACTION_NAMES)
     MAX_CARRIED = 2  # 最多携带2杯 (双臂)
+    MAX_TASKS = 6
+    DEADLINE_SCALE = 120.0
 
     # 位置坐标 (与 points.txt 一致)
     LOCATION_COORDS = {
@@ -146,6 +129,7 @@ class CafeRLEnv:
         self.GRAB_TIME = 3.5
         self.PLACE_TIME = 3.0
         self.completed_count = 0
+        self.task_completion_times: Dict[int, float] = {}
         self._last_delivery_loc: Optional[str] = None
         self.trip_count = 0
         self._in_trip = False
@@ -160,9 +144,9 @@ class CafeRLEnv:
                     self._dist_matrix[i][j] = math.sqrt(
                         (xi - xj) ** 2 + (yi - yj) ** 2)
 
-        # 状态/动作维度 (61维基础 + 3维时间感知 = 64维)
+        # 64维状态, 14个容量约束宏动作
         self.state_dim = 64
-        self.action_dim = self.NUM_LOCATIONS
+        self.action_dim = self.NUM_ACTIONS
 
     def reset(self, tasks: List[DeliveryTask] = None,
               num_tasks: int = 1) -> np.ndarray:
@@ -173,11 +157,14 @@ class CafeRLEnv:
         self.total_distance = 0.0
         self.elapsed_time = 0.0
         self.completed_count = 0
+        self.task_completion_times = {}
         self._last_delivery_loc = None
         self.trip_count = 0
         self._in_trip = False
 
         if tasks:
+            if len(tasks) > self.MAX_TASKS:
+                raise ValueError(f'最多支持 {self.MAX_TASKS} 个并发配送任务')
             self.tasks = [DeliveryTask(
                 task_id=t.task_id, cup_type=t.cup_type,
                 target_table=t.target_table, completed=False,
@@ -189,282 +176,171 @@ class CafeRLEnv:
         return self._get_state()
 
     def step(self, action: int) -> Tuple[np.ndarray, float, bool, dict]:
-        """执行一步动作。"""
+        """Execute one capacity-aware navigation or pickup macro-action."""
         self.step_count += 1
-        target_loc = self.LOCATION_NAMES[action]
-        reward = 0.0
-        info = {'action_name': target_loc, 'events': [],
+        action_name = (self.ACTION_NAMES[action]
+                       if 0 <= action < self.action_dim else 'invalid')
+        reward = -0.05
+        info = {'action_name': action_name, 'events': [],
                 'carried': len(self.carried_cups)}
-        _just_delivered_task_id = None  # 记录本步刚配送的任务ID
-
-        # ── 导航代价 (核心: 距离惩罚必须足够强) + 真实时间累计 ──
-        dist = self._get_distance(self.current_loc, target_loc)
-        nav_cost = -dist / 3.0
-        reward += nav_cost
-        self.total_distance += dist
-        self.elapsed_time += dist / max(self.NAV_SPEED, 0.01)
-
-        # ── 原地踏步惩罚 ──
-        if target_loc == self.current_loc:
+        current_mask = self.get_action_mask()
+        if (action < 0 or action >= self.action_dim
+                or not current_mask[action]):
             reward -= 5.0
-            info['events'].append('stay_penalty')
+            info['events'].append('invalid_action')
+        elif action < self.NUM_LOCATIONS:
+            target_loc = self.LOCATION_NAMES[action]
+            dist = self._get_distance(self.current_loc, target_loc)
+            reward -= 0.2 * dist
+            self.total_distance += dist
+            self.elapsed_time += dist / max(self.NAV_SPEED, 0.01)
+            self.current_loc = target_loc
+            info['events'].append(f'navigate_{target_loc}')
 
-        # ── 携带杯时回吧台惩罚 (即使未满载也不应回吧台) ──
-        if target_loc == 'bar' and len(self.carried_cups) > 0:
-            reward -= 8.0
-            info['events'].append('bar_with_cups_penalty')
+            if target_loc.startswith('table'):
+                table_num = int(target_loc.replace('table', ''))
+                carried_idx = next(
+                    (i for i, cup in enumerate(self.carried_cups)
+                     if cup[2] == table_num), None)
+                if carried_idx is not None:
+                    task_id, _cup_type, _table = self.carried_cups.pop(carried_idx)
+                    task = next(t for t in self.tasks if t.task_id == task_id)
+                    task.completed = True
+                    self.completed_count += 1
+                    self.elapsed_time += self.PLACE_TIME
+                    self.task_completion_times[task_id] = self.elapsed_time
+                    reward += 10.0
+                    info['events'].append(f'deliver_table{table_num}')
 
-        # ── 携带杯时回 home 惩罚 ──
-        if target_loc == 'home' and len(self.carried_cups) > 0:
-            reward -= 8.0
-            info['events'].append('home_with_cup_penalty')
+                    if task.deadline > 0:
+                        if self.elapsed_time <= task.deadline:
+                            reward += 8.0
+                            info['events'].append('deadline_satisfied')
+                        else:
+                            reward -= 8.0
+                            info['events'].append('deadline_missed')
 
-        # ── 空手时去桌旁惩罚 (桌旁无操作可做) ──
-        if target_loc.startswith('table') and len(self.carried_cups) == 0:
-            has_pending_at_table = any(
-                not t.completed and t.target_table == int(target_loc.replace('table', ''))
-                for t in self.tasks
-            )
-            if not has_pending_at_table:
-                reward -= 3.0
-                info['events'].append('empty_table_penalty')
+                    if (self._last_delivery_loc
+                            and self._same_side(self._last_delivery_loc,
+                                                target_loc)):
+                        reward += 1.0
+                        info['events'].append('same_side_delivery')
+                    self._last_delivery_loc = target_loc
+                    if not self.carried_cups:
+                        self._in_trip = False
 
-        self.current_loc = target_loc
-
-        # ── 在吧台: 自动抓取待配送的杯 (最多 MAX_CARRIED 杯, 空间感知排序) ──
-        if target_loc == 'bar':
-            grabbed = 0
-            pending_tasks = sorted(
-                [t for t in self.tasks
-                 if not t.completed
-                 and not any(c[0] == t.task_id for c in self.carried_cups)],
-                key=lambda t: 0 if f'table{t.target_table}' in self.SPATIAL_CLUSTERS['left'] else 1)
-            for task in pending_tasks:
-                if task.completed:
-                    continue
-                already_carried = any(c[0] == task.task_id for c in self.carried_cups)
-                if already_carried:
-                    continue
-                if len(self.carried_cups) >= self.MAX_CARRIED:
-                    break
+            elif target_loc == 'home' and self._all_completed():
+                reward += 5.0
+                info['events'].append('mission_complete')
+        else:
+            table_num = action - self.NUM_LOCATIONS + 1
+            candidates = [
+                t for t in self._unfetched_tasks()
+                if t.target_table == table_num
+            ]
+            if candidates:
+                task = min(
+                    candidates,
+                    key=lambda t: (t.deadline <= 0,
+                                   t.deadline if t.deadline > 0 else float('inf'),
+                                   t.task_id),
+                )
                 self.carried_cups.append(
                     (task.task_id, task.cup_type, task.target_table))
-                info['events'].append(f'grab_{task.cup_type}_table{task.target_table}')
-                reward += 2.0
-                grabbed += 1
                 self.elapsed_time += self.GRAB_TIME
-
-            # ── Trip 计数 + Batching 奖励 ──
-            if grabbed > 0:
+                reward += 0.5
+                info['events'].append(
+                    f'grab_{task.cup_type}_table{task.target_table}')
                 if not self._in_trip:
                     self.trip_count += 1
                     self._in_trip = True
                 if len(self.carried_cups) == self.MAX_CARRIED:
-                    reward += 8.0
-                    info['events'].append('full_load_batching_bonus')
-                elif len(self.carried_cups) > 1:
-                    reward += 4.0
-                    info['events'].append('multi_cup_batching_bonus')
+                    reward += 1.0
+                    info['events'].append('full_load_batching')
 
-            if grabbed == 0 and len(self.carried_cups) == 0:
-                reward -= 5.0
-                info['events'].append('no_task_to_grab')
-
-        # ── 在桌旁: 自动放置匹配的杯 ──
-        elif target_loc.startswith('table'):
-            table_num = int(target_loc.replace('table', ''))
-            placed = False
-            for i, (tid, ctype, ttable) in enumerate(self.carried_cups):
-                if ttable == table_num:
-                    for task in self.tasks:
-                        if task.task_id == tid and not task.completed:
-                            task.completed = True
-                            self.completed_count += 1
-                            self.carried_cups.pop(i)
-                            reward += 25.0
-                            info['events'].append(f'deliver_table{table_num}')
-                            self.elapsed_time += self.PLACE_TIME
-                            placed = True
-                            _just_delivered_task_id = tid  # 记录刚配送的任务
-
-                            # ── 空间效率奖励: 连续送同侧桌 (核心奖励) ──
-                            if self._last_delivery_loc and self._same_side(
-                                    self._last_delivery_loc, target_loc):
-                                reward += 8.0
-                                info['events'].append('spatial_efficiency_bonus')
-
-                            # ── 多杯携带配送奖励 (仅同侧时给) ──
-                            if self._last_delivery_loc and not self._same_side(
-                                    self._last_delivery_loc, target_loc):
-                                reward += 2.0
-                                info['events'].append('multi_cup_cross_side_bonus')
-
-                            self._last_delivery_loc = target_loc
-
-                            if len(self.carried_cups) == 0:
-                                self._in_trip = False
-
-                            break
-                    break
-            if not placed and len(self.carried_cups) > 0:
-                reward -= 5.0
-                info['events'].append('wrong_table')
-
-        # ── 回到待命点 ──
-        elif target_loc == 'home':
-            if len(self.carried_cups) == 0 and self._all_completed():
-                reward += 15.0
-                info['events'].append('all_done_home')
-            elif len(self.carried_cups) > 0:
-                reward -= 8.0
-                info['events'].append('home_with_cup')
-
-        # ── 时间感知: deadline 奖惩 (基于真实时间) ──
-        for task in self.tasks:
-            if not task.completed and task.deadline > 0:
-                remaining_time = task.deadline - self.elapsed_time
-                total_time = task.deadline
-                if total_time > 0:
-                    urgency = 1.0 - max(0, remaining_time) / total_time
-                else:
-                    urgency = 1.0
-
-                if remaining_time < 0:
-                    reward -= 50.0 * min(1.0 + abs(remaining_time) / 10.0, 5.0)
-                    info['events'].append('deadline_missed')
-                elif remaining_time < 5.0:
-                    reward -= 20.0
-                    info['events'].append('deadline_critical')
-                elif urgency > 0.7:
-                    reward -= 8.0
-                    info['events'].append('deadline_approaching')
-
-        # ── 按时配送奖励 (只检查刚配送的任务, 基于真实时间) ──
-        #    奖励值 ≥ 配送奖励(+25), 使时间感知与空间效率同等重要
-        if _just_delivered_task_id is not None:
-            for task in self.tasks:
-                if task.task_id == _just_delivered_task_id and task.deadline > 0:
-                    if self.elapsed_time <= task.deadline:
-                        time_margin = (task.deadline - self.elapsed_time) / task.deadline
-                        reward += 50.0 * (1.0 + time_margin)
-                        info['events'].append('deadline_satisfied_bonus')
-                    else:
-                        info['events'].append(f'deadline_missed_{task.target_name}')
-                    break
-
-        # ── 终止条件 ──
-        done = self._all_completed() or self.step_count >= self.max_steps
-
-        if done and self._all_completed():
-            # 效率奖励: 距离越短奖励越高
-            optimal_dist = self._estimate_optimal_distance()
-            if optimal_dist > 0:
-                dist_ratio = optimal_dist / max(self.total_distance, 0.1)
-                dist_ratio = min(dist_ratio, 1.0)
-                efficiency_bonus = dist_ratio * 20.0
-            else:
-                efficiency_bonus = max(
-                    0, (self.max_steps - self.step_count) / self.max_steps) * 15.0
-            reward += efficiency_bonus
-            info['events'].append(f'efficiency_bonus_{efficiency_bonus:.1f}')
-
-        # ── 超时未完成惩罚 ──
-        if done and not self._all_completed():
-            reward -= 15.0
-            info['events'].append('timeout_penalty')
+        mission_complete = self._all_completed() and not self.carried_cups
+        done = ((mission_complete and self.current_loc == 'home')
+                or self.step_count >= self.max_steps)
+        if self.step_count >= self.max_steps and not mission_complete:
+            reward -= 10.0
+            info['events'].append('step_limit')
 
         info['total_distance'] = self.total_distance
         info['completed'] = self.completed_count
         info['total_tasks'] = len(self.tasks)
         info['carried_count'] = len(self.carried_cups)
         info['trip_count'] = self.trip_count
+        info['elapsed_time'] = self.elapsed_time
+        info['task_completion_times'] = dict(self.task_completion_times)
 
         return self._get_state(), reward, done, info
 
     def _get_state(self) -> np.ndarray:
-        """获取当前状态向量 (61维)。"""
+        """Return the documented 64-dimensional spatio-temporal state."""
         n = self.NUM_LOCATIONS
-
-        # 1. 当前位置 one-hot (8维)
         loc_onehot = np.zeros(n, dtype=np.float32)
-        i = self.LOCATION_NAMES.index(self.current_loc)
-        loc_onehot[i] = 1.0
+        loc_idx = self.LOCATION_NAMES.index(self.current_loc)
+        loc_onehot[loc_idx] = 1.0
 
-        # 2. 携带杯1信息 (8维: cup_type_onehot[2] + target_onehot[6])
-        cup1_feat = np.zeros(8, dtype=np.float32)
-        if len(self.carried_cups) >= 1:
-            _, ctype, ttable = self.carried_cups[0]
-            cup1_feat[0 if ctype == 'hot' else 1] = 1.0
-            cup1_feat[2 + min(ttable - 1, 5)] = 1.0
+        pending_counts = np.zeros(6, dtype=np.float32)
+        carried_flags = np.zeros(6, dtype=np.float32)
+        cup_types = np.zeros(12, dtype=np.float32)
+        deadline_slack = np.zeros(6, dtype=np.float32)
+        carried_ids = {cup[0] for cup in self.carried_cups}
 
-        # 3. 携带杯2信息 (8维)
-        cup2_feat = np.zeros(8, dtype=np.float32)
-        if len(self.carried_cups) >= 2:
-            _, ctype, ttable = self.carried_cups[1]
-            cup2_feat[0 if ctype == 'hot' else 1] = 1.0
-            cup2_feat[2 + min(ttable - 1, 5)] = 1.0
+        for table_num in range(1, 7):
+            active = [
+                t for t in self.tasks
+                if not t.completed and t.target_table == table_num
+            ]
+            pending_counts[table_num - 1] = min(
+                sum(t.task_id not in carried_ids for t in active) / 2.0, 1.0)
+            carried_flags[table_num - 1] = float(any(
+                t.task_id in carried_ids for t in active))
+            if active:
+                representative = min(
+                    active,
+                    key=lambda t: (t.deadline <= 0,
+                                   t.deadline if t.deadline > 0 else float('inf'),
+                                   t.task_id),
+                )
+                type_offset = 0 if representative.cup_type == 'hot' else 1
+                cup_types[(table_num - 1) * 2 + type_offset] = 1.0
+                if representative.deadline > 0:
+                    deadline_slack[table_num - 1] = np.clip(
+                        (representative.deadline - self.elapsed_time)
+                        / self.DEADLINE_SCALE, -1.0, 1.0)
+                else:
+                    deadline_slack[table_num - 1] = 1.0
 
-        # 4. 托盘容量约束: current_load one-hot (3维: 0杯/1杯/满载2杯)
-        #    这是论文中"物理容量约束"的核心状态特征
-        #    满载时必须配送, 不能再取杯 → 强制 batching
+        max_dist = float(np.max(self._dist_matrix)) + 1e-8
+        dist_features = self._dist_matrix[loc_idx] / max_dist
+        current_x, current_y = self.LOCATION_COORDS[self.current_loc]
+        relative_table_xy = []
+        for table_num in range(1, 7):
+            table_x, table_y = self.LOCATION_COORDS[f'table{table_num}']
+            relative_table_xy.extend([
+                (table_x - current_x) / max_dist,
+                (table_y - current_y) / max_dist,
+            ])
+
         load_onehot = np.zeros(self.MAX_CARRIED + 1, dtype=np.float32)
         load_onehot[min(len(self.carried_cups), self.MAX_CARRIED)] = 1.0
-
-        # 5. 待配送桌位 (6维: table1-6 是否仍有任务)
-        pending_tables = np.zeros(6, dtype=np.float32)
-        for task in self.tasks:
-            if not task.completed:
-                pending_tables[task.target_table - 1] = 1.0
-
-        # 6. 距离特征 (8维: 到各位置的归一化距离)
-        dist_features = np.zeros(n, dtype=np.float32)
-        max_dist = np.max(self._dist_matrix) + 1e-8
-        dist_features = self._dist_matrix[i] / max_dist
-
-        # 7. 空间嵌入 (16维)
-        spatial_emb = np.zeros(16, dtype=np.float32)
-        if self.scene_model:
-            spatial_emb = self.scene_model.get_spatial_embedding(self.current_loc)
-
-        # 8. 元特征 (4维)
-        step_progress = self.step_count / self.max_steps
-        pending_count = sum(1 for t in self.tasks if not t.completed) / max(len(self.tasks), 1)
-        carried_ratio = len(self.carried_cups) / self.MAX_CARRIED
-        nearest_pending_dist = 0.0
-        for task in self.tasks:
-            if not task.completed:
-                d = self._get_distance(self.current_loc, task.target_name)
-                if nearest_pending_dist == 0 or d < nearest_pending_dist:
-                    nearest_pending_dist = d
-        nearest_pending_dist /= (max_dist + 1e-8)
         meta_features = np.array([
-            step_progress, pending_count, carried_ratio, nearest_pending_dist
+            self.step_count / self.max_steps,
+            sum(not t.completed for t in self.tasks) / max(len(self.tasks), 1),
+            len(self.carried_cups) / self.MAX_CARRIED,
         ], dtype=np.float32)
 
-        # 9. 时间感知特征 (3维: deadline紧迫度 + 最小剩余时间 + 超时风险)
-        #    基于真实时间 (elapsed_time), 而非步数
-        deadline_urgency = 0.0
-        min_remaining = 1.0
-        overtime_risk = 0.0
-        for task in self.tasks:
-            if not task.completed and task.deadline > 0:
-                remaining = (task.deadline - self.elapsed_time) / task.deadline
-                remaining = max(0.0, min(1.0, remaining))
-                urgency = 1.0 - remaining
-                deadline_urgency = max(deadline_urgency, urgency)
-                min_remaining = min(min_remaining, remaining)
-                if remaining < 0.2:
-                    overtime_risk = max(overtime_risk, 1.0 - remaining / 0.2)
-        time_features = np.array([
-            deadline_urgency, min_remaining, overtime_risk
-        ], dtype=np.float32)
-
-        # 拼接: 8 + 8 + 8 + 3 + 6 + 8 + 16 + 4 + 3 = 64维
-        return np.concatenate([
-            loc_onehot, cup1_feat, cup2_feat, load_onehot,
-            pending_tables, dist_features, spatial_emb, meta_features,
-            time_features,
-        ])
+        state = np.concatenate([
+            loc_onehot, pending_counts, carried_flags, cup_types,
+            deadline_slack, dist_features,
+            np.asarray(relative_table_xy, dtype=np.float32),
+            load_onehot, meta_features,
+        ]).astype(np.float32)
+        if state.shape != (self.state_dim,):
+            raise RuntimeError(f'状态维度错误: {state.shape}, 预期(64,)')
+        return state
 
     def _get_distance(self, from_loc: str, to_loc: str) -> float:
         """获取两点间距离。"""
@@ -477,6 +353,14 @@ class CafeRLEnv:
     def _all_completed(self) -> bool:
         """所有任务是否完成。"""
         return all(t.completed for t in self.tasks)
+
+    def _unfetched_tasks(self) -> List[DeliveryTask]:
+        """Return unfinished tasks that are not currently carried."""
+        carried_ids = {cup[0] for cup in self.carried_cups}
+        return [
+            task for task in self.tasks
+            if not task.completed and task.task_id not in carried_ids
+        ]
 
     def _estimate_optimal_distance(self) -> float:
         """
@@ -520,14 +404,15 @@ class CafeRLEnv:
         return False
 
     def _generate_tasks(self, num: int) -> List[DeliveryTask]:
-        """随机生成配送任务 (30%概率带deadline, 训练时间感知能力)。"""
+        """Generate unique-table tasks for reproducible benchmark episodes."""
+        num = max(1, min(num, self.MAX_TASKS))
         tasks = []
-        for idx in range(num):
+        tables = random.sample(range(1, 7), num)
+        for idx, table in enumerate(tables):
             cup_type = random.choice(['hot', 'ice'])
-            table = random.randint(1, 6)
             deadline = 0.0
             if random.random() < 0.5:
-                deadline = float(random.randint(25, 100))
+                deadline = float(random.randint(35, 120))
             tasks.append(DeliveryTask(
                 task_id=idx, cup_type=cup_type, target_table=table,
                 deadline=deadline,
@@ -535,44 +420,30 @@ class CafeRLEnv:
         return tasks
 
     def get_action_mask(self) -> np.ndarray:
-        """获取合法动作掩码。
-
-        规则:
-            - 全部完成: 只能回 home
-            - 持有杯子: 只能去目标桌 (或吧台如果还能取更多杯)
-            - 空手有任务: 只能去吧台
-
-        这确保即使 RL 模型训练不充分, 也不会导航到无关的桌子。
-        """
+        """Return legal navigation and explicit pickup macro-actions."""
         mask = np.zeros(self.action_dim, dtype=bool)
 
-        # 全部完成 -> 只能回 home
-        if self._all_completed():
+        if self._all_completed() and not self.carried_cups:
             mask[0] = True
             return mask
 
-        if len(self.carried_cups) > 0:
-            # 持有杯子: 允许去目标桌
-            for _tid, _ctype, ttable in self.carried_cups:
-                target_idx = self.LOCATION_NAMES.index(f'table{ttable}')
-                mask[target_idx] = True
-
-            # 如果还能装更多杯, 且还有未取的任务, 允许去吧台
+        if self.current_loc == 'bar':
             if len(self.carried_cups) < self.MAX_CARRIED:
-                pending_unfetched = [
-                    t for t in self.tasks
-                    if not t.completed
-                    and not any(c[0] == t.task_id for c in self.carried_cups)
-                ]
-                if pending_unfetched:
-                    mask[1] = True  # bar
+                for task in self._unfetched_tasks():
+                    mask[self.NUM_LOCATIONS + task.target_table - 1] = True
+            for _tid, _ctype, ttable in self.carried_cups:
+                mask[self.LOCATION_NAMES.index(f'table{ttable}')] = True
         else:
-            # 空手: 只允许去吧台 (如果有未完成任务)
-            pending = [t for t in self.tasks if not t.completed]
-            if pending:
-                mask[1] = True  # bar
+            if self.carried_cups:
+                for _tid, _ctype, ttable in self.carried_cups:
+                    mask[self.LOCATION_NAMES.index(f'table{ttable}')] = True
+            elif self._unfetched_tasks():
+                mask[1] = True
             else:
-                mask[0] = True  # home
+                mask[0] = True
+
+        if not mask.any():
+            raise RuntimeError('当前状态没有合法动作')
 
         return mask
 
@@ -610,17 +481,21 @@ if HAS_TORCH:
         def __init__(self, capacity: int = 10000):
             self.buffer = deque(maxlen=capacity)
 
-        def push(self, state, action, reward, next_state, done):
-            self.buffer.append((state, action, reward, next_state, done))
+        def push(self, state, action, reward, next_state, done,
+                 next_action_mask):
+            self.buffer.append((state, action, reward, next_state, done,
+                                next_action_mask))
 
         def sample(self, batch_size: int):
             batch = random.sample(self.buffer, min(batch_size, len(self.buffer)))
-            states, actions, rewards, next_states, dones = zip(*batch)
+            (states, actions, rewards, next_states, dones,
+             next_action_masks) = zip(*batch)
             return (np.array(states, dtype=np.float32),
                     np.array(actions, dtype=np.int64),
                     np.array(rewards, dtype=np.float32),
                     np.array(next_states, dtype=np.float32),
-                    np.array(dones, dtype=np.float32))
+                    np.array(dones, dtype=np.float32),
+                    np.array(next_action_masks, dtype=bool))
 
         def __len__(self):
             return len(self.buffer)
@@ -641,9 +516,9 @@ class DQNAgent:
         - 软更新: 目标网络渐进更新, 训练更稳定
     """
 
-    def __init__(self, state_dim: int = 64, action_dim: int = 8,
-                 hidden_dim: int = 256, lr: float = 5e-4,
-                 gamma: float = 0.95, epsilon_start: float = 1.0,
+    def __init__(self, state_dim: int = 64, action_dim: int = 14,
+                 hidden_dim: int = 256, lr: float = 1e-4,
+                 gamma: float = 0.99, epsilon_start: float = 1.0,
                  epsilon_end: float = 0.01, epsilon_decay: int = 3000,
                  buffer_capacity: int = 50000, batch_size: int = 128,
                  target_update_freq: int = 200,
@@ -707,30 +582,35 @@ class DQNAgent:
             q_values = self.q_net(state_t).squeeze(0).numpy()
         return q_values
 
-    def store_transition(self, state, action, reward, next_state, done):
+    def store_transition(self, state, action, reward, next_state, done,
+                         next_action_mask):
         """存储转移。"""
-        self.buffer.push(state, action, reward, next_state, done)
+        self.buffer.push(state, action, reward, next_state, done,
+                         next_action_mask)
 
     def update(self) -> Optional[float]:
         """执行一次 Double DQN 参数更新。"""
         if len(self.buffer) < self.batch_size:
             return None
 
-        states, actions, rewards, next_states, dones = self.buffer.sample(
-            self.batch_size)
+        (states, actions, rewards, next_states, dones,
+         next_action_masks) = self.buffer.sample(self.batch_size)
 
         states_t = torch.FloatTensor(states)
         actions_t = torch.LongTensor(actions).unsqueeze(1)
         rewards_t = torch.FloatTensor(rewards).unsqueeze(1)
         next_states_t = torch.FloatTensor(next_states)
         dones_t = torch.FloatTensor(dones).unsqueeze(1)
+        next_action_masks_t = torch.BoolTensor(next_action_masks)
 
         q_values = self.q_net(states_t).gather(1, actions_t)
 
         # ── Double DQN: q_net 选动作, target_net 评估 Q 值 ──
         with torch.no_grad():
-            # 用 q_net 选择最优动作
-            next_actions = self.q_net(next_states_t).argmax(1, keepdim=True)
+            online_next_q = self.q_net(next_states_t)
+            online_next_q = online_next_q.masked_fill(
+                ~next_action_masks_t, -torch.inf)
+            next_actions = online_next_q.argmax(1, keepdim=True)
             # 用 target_net 评估选中动作的 Q 值
             next_q = self.target_net(next_states_t).gather(1, next_actions)
             target_q = rewards_t + self.gamma * next_q * (1 - dones_t)
@@ -788,8 +668,12 @@ class DQNAgent:
             print(f'[DQN] 模型文件不存在: {path}')
             return False
         checkpoint = torch.load(path, map_location='cpu', weights_only=False)
-        self.q_net.load_state_dict(checkpoint['q_net'])
-        self.target_net.load_state_dict(checkpoint['target_net'])
+        try:
+            self.q_net.load_state_dict(checkpoint['q_net'])
+            self.target_net.load_state_dict(checkpoint['target_net'])
+        except RuntimeError as exc:
+            print(f'[DQN] 模型结构与当前环境不兼容: {exc}')
+            return False
         self.optimizer.load_state_dict(checkpoint['optimizer'])
         self._train_steps = checkpoint.get('train_steps', 0)
         self.epsilon = checkpoint.get('epsilon', self.epsilon_end)
@@ -866,6 +750,82 @@ TRAINING_SCENARIOS = [
 ]
 
 
+def build_validation_scenarios(seed: int = 99173,
+                               count: int = 24):
+    """Build a fixed validation split without advancing global RNG state."""
+    rng = random.Random(seed)
+    probe_env = CafeRLEnv()
+    scenarios = []
+    for _ in range(count):
+        task_count = rng.randint(2, 5)
+        tables = rng.sample(range(1, 7), task_count)
+        scenario = []
+        for task_id, table_num in enumerate(tables):
+            deadline = 0.0
+            if rng.random() < 0.7:
+                direct_time = (
+                    probe_env._get_distance('home', 'bar')
+                    / probe_env.NAV_SPEED + probe_env.GRAB_TIME
+                    + probe_env._get_distance('bar', f'table{table_num}')
+                    / probe_env.NAV_SPEED + probe_env.PLACE_TIME)
+                deadline = direct_time * rng.uniform(1.0, 2.2)
+            scenario.append(DeliveryTask(
+                task_id=task_id,
+                cup_type=rng.choice(['hot', 'ice']),
+                target_table=table_num,
+                deadline=deadline,
+            ))
+        scenarios.append(scenario)
+    return scenarios
+
+
+EVALUATION_SCENARIOS = build_validation_scenarios()
+
+
+def clone_tasks(tasks: List[DeliveryTask]) -> List[DeliveryTask]:
+    return [DeliveryTask(
+        task_id=t.task_id,
+        cup_type=t.cup_type,
+        target_table=t.target_table,
+        deadline=t.deadline,
+    ) for t in tasks]
+
+
+def evaluate_agent(env: CafeRLEnv, agent: DQNAgent,
+                   scenarios: List[List[DeliveryTask]]) -> dict:
+    """Evaluate greedily on fixed scenarios without mutating training data."""
+    rewards, distances, completion_rates, deadline_rates = [], [], [], []
+    old_epsilon = agent.epsilon
+    agent.epsilon = 0.0
+    for scenario in scenarios:
+        state = env.reset(tasks=clone_tasks(scenario))
+        done = False
+        total_reward = 0.0
+        while not done:
+            mask = env.get_action_mask()
+            action = agent.select_action(state, mask, training=False)
+            state, reward, done, info = env.step(action)
+            total_reward += reward
+        rewards.append(total_reward)
+        distances.append(info['total_distance'])
+        completion_rates.append(info['completed'] / max(info['total_tasks'], 1))
+        deadline_tasks = [t for t in env.tasks if t.deadline > 0]
+        if deadline_tasks:
+            met = sum(
+                env.task_completion_times.get(t.task_id, float('inf')) <= t.deadline
+                for t in deadline_tasks
+            )
+            deadline_rates.append(met / len(deadline_tasks))
+    agent.epsilon = old_epsilon
+    return {
+        'mean_reward': float(np.mean(rewards)),
+        'mean_distance': float(np.mean(distances)),
+        'completion_rate': float(np.mean(completion_rates)),
+        'deadline_satisfaction': (
+            float(np.mean(deadline_rates)) if deadline_rates else None),
+    }
+
+
 # ------------------------------------------------------------------ #
 #  训练函数
 # ------------------------------------------------------------------ #
@@ -876,7 +836,8 @@ def train(env: CafeRLEnv, agent: DQNAgent,
           save_path: str = 'cafe_dqn_model.pth',
           save_every: int = 200,
           log_every: int = 50,
-          eval_every: int = 200):
+          eval_every: int = 200,
+          seed: int = 42):
     """
     训练 Double DQN 智能体 (课程学习 + 场景化训练 + 定期评估)。
 
@@ -886,7 +847,8 @@ def train(env: CafeRLEnv, agent: DQNAgent,
         3. 定期评估: 用贪心策略跑多轮, 保存最佳模型
         4. 最佳模型选择: 同时考虑奖励和距离效率
     """
-    print(f'\n[DQN] 开始训练: episodes={episodes}, max_tasks={max_tasks_per_episode}')
+    set_global_seed(seed)
+    print(f'\n[DQN] 开始训练: episodes={episodes}, max_tasks={max_tasks_per_episode}, seed={seed}')
     print(f'  状态维度: {env.state_dim}, 动作维度: {env.action_dim}')
     print(f'  多杯携带: MAX_CARRIED={env.MAX_CARRIED}')
     print(f'  Double DQN: q_net选动作 + target_net评估Q值')
@@ -896,12 +858,15 @@ def train(env: CafeRLEnv, agent: DQNAgent,
 
     best_avg_reward = -float('inf')
     best_avg_dist = float('inf')
+    best_selection_score = -float('inf')
+    evaluation_history = []
     phase1_end = int(episodes * 0.2)
     phase2_end = int(episodes * 0.5)
 
     for ep in range(1, episodes + 1):
-        # 场景化训练: 70%概率使用预定义场景 (其中含deadline冲突)
-        use_scenario = random.random() < 0.7 or ep <= phase1_end
+        # Fixed scenarios stabilize early learning; random episodes dominate
+        # later training to reduce memorization of table/deadline combinations.
+        use_scenario = random.random() < 0.35 or ep <= phase1_end
 
         if use_scenario:
             scenario = random.choice(TRAINING_SCENARIOS)
@@ -927,7 +892,9 @@ def train(env: CafeRLEnv, agent: DQNAgent,
             action_mask = env.get_action_mask()
             action = agent.select_action(state, action_mask, training=True)
             next_state, reward, done, info = env.step(action)
-            agent.store_transition(state, action, reward, next_state, done)
+            next_action_mask = env.get_action_mask()
+            agent.store_transition(
+                state, action, reward, next_state, done, next_action_mask)
             loss = agent.update()
             state = next_state
             total_reward += reward
@@ -947,63 +914,32 @@ def train(env: CafeRLEnv, agent: DQNAgent,
 
         # 定期评估: 用贪心策略跑多轮, 保存最佳模型
         if ep % eval_every == 0:
-            eval_rewards = []
-            eval_distances = []
-            eval_completions = []
-            old_eps = agent.epsilon
-            agent.epsilon = 0.0
-
-            # 评估1: 随机场景
-            for _ in range(5):
-                s = env.reset(num_tasks=random.randint(2, 3))
-                d = False
-                r_total = 0.0
-                while not d:
-                    a = agent.select_action(s, env.get_action_mask(), training=False)
-                    s, r, d, i = env.step(a)
-                    r_total += r
-                eval_rewards.append(r_total)
-                eval_distances.append(i.get('total_distance', 0))
-                eval_completions.append(i.get('completed', 0))
-
-            # 评估2: 预定义场景 (保留deadline)
-            for scenario in TRAINING_SCENARIOS[:4]:
-                tasks = [DeliveryTask(
-                    task_id=t.task_id, cup_type=t.cup_type,
-                    target_table=t.target_table, deadline=t.deadline,
-                ) for t in scenario]
-                s = env.reset(tasks=tasks)
-                d = False
-                r_total = 0.0
-                while not d:
-                    a = agent.select_action(s, env.get_action_mask(), training=False)
-                    s, r, d, i = env.step(a)
-                    r_total += r
-                eval_rewards.append(r_total)
-                eval_distances.append(i.get('total_distance', 0))
-                eval_completions.append(i.get('completed', 0))
-
-            agent.epsilon = old_eps
-            avg_eval = np.mean(eval_rewards)
-            avg_dist = np.mean(eval_distances)
-            avg_completion = np.mean(eval_completions)
+            metrics = evaluate_agent(env, agent, EVALUATION_SCENARIOS)
+            metrics['episode'] = ep
+            evaluation_history.append(metrics)
+            avg_eval = metrics['mean_reward']
+            avg_dist = metrics['mean_distance']
+            avg_completion = metrics['completion_rate']
+            deadline_score = metrics['deadline_satisfaction'] or 0.0
+            selection_score = (avg_eval + 10.0 * deadline_score
+                               - 0.05 * avg_dist)
             print(f'  [评估] Episode {ep} | '
                   f'平均奖励: {avg_eval:.2f} | '
                   f'平均距离: {avg_dist:.1f}m | '
-                  f'平均完成: {avg_completion:.1f}')
+                  f'完成率: {avg_completion:.1%} | '
+                  f'Deadline: {deadline_score:.1%}')
 
             # 综合评估: 奖励高 + 距离短 + 完成率高
-            is_better = False
-            if avg_completion > 0 and avg_eval > best_avg_reward:
-                is_better = True
-            elif avg_eval > best_avg_reward * 0.95 and avg_dist < best_avg_dist:
-                is_better = True
+            is_better = (avg_completion >= 0.999
+                         and selection_score > best_selection_score)
 
             if is_better:
-                best_avg_reward = max(best_avg_reward, avg_eval)
+                best_selection_score = selection_score
+                best_avg_reward = avg_eval
                 best_avg_dist = avg_dist
                 agent.save_model(save_path.replace('.pth', '_best.pth'))
-                print(f'  [评估] ★ 新最佳模型! 奖励={avg_eval:.2f}, 距离={avg_dist:.1f}m')
+                print(f'  [评估] ★ 新最佳模型! score={selection_score:.2f}, '
+                      f'奖励={avg_eval:.2f}, 距离={avg_dist:.1f}m')
 
         if ep % save_every == 0:
             agent.save_model(save_path.replace('.pth', f'_ep{ep}.pth'))
@@ -1016,8 +952,12 @@ def train(env: CafeRLEnv, agent: DQNAgent,
         'losses': [float(l) for l in agent.train_losses],
         'best_avg_reward': float(best_avg_reward),
         'best_avg_dist': float(best_avg_dist),
+        'best_selection_score': float(best_selection_score),
+        'seed': seed,
+        'state_dim': env.state_dim,
+        'action_dim': env.action_dim,
+        'evaluation': evaluation_history,
     }
-    import json
     with open(history_path, 'w') as f:
         json.dump(history, f, indent=2)
     print(f'[DQN] 训练历史已保存到: {history_path}')
@@ -1043,9 +983,10 @@ def main():
     parser.add_argument('--mode', default='train', choices=['train', 'eval'])
     parser.add_argument('--episodes', type=int, default=10000)
     parser.add_argument('--max-tasks', type=int, default=5)
-    parser.add_argument('--model-path', default='cafe_dqn_model.pth')
-    parser.add_argument('--lr', type=float, default=5e-4)
+    parser.add_argument('--model-path', default='cafe_dqn_model_revision.pth')
+    parser.add_argument('--lr', type=float, default=1e-4)
     parser.add_argument('--hidden-dim', type=int, default=256)
+    parser.add_argument('--seed', type=int, default=42)
     args = parser.parse_args()
 
     if not HAS_TORCH:
@@ -1064,7 +1005,8 @@ def main():
         train(env, agent,
               episodes=args.episodes,
               max_tasks_per_episode=args.max_tasks,
-              save_path=args.model_path)
+              save_path=args.model_path,
+              seed=args.seed)
     elif args.mode == 'eval':
         agent.load_model(args.model_path)
         agent.epsilon = 0.0
@@ -1073,7 +1015,7 @@ def main():
         total_reward = 0.0
         print('\n[评估] 开始...')
         while not done:
-            action = agent.select_action(state)
+            action = agent.select_action(state, env.get_action_mask())
             next_state, reward, done, info = env.step(action)
             total_reward += reward
             print(f'  动作: {info["action_name"]} | '

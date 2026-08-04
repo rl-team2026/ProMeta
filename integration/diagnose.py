@@ -25,8 +25,8 @@ def main():
     print('=' * 70)
 
     # 1. 检查模型文件
-    model_path = 'cafe_dqn_model.pth'
-    best_path = 'cafe_dqn_model_best.pth'
+    model_path = 'cafe_dqn_model_revision.pth'
+    best_path = 'cafe_dqn_model_revision_best.pth'
 
     print(f'\n[1] 模型文件检查:')
     print(f'    {model_path}: {"存在" if os.path.exists(model_path) else "不存在!"}')
@@ -39,7 +39,7 @@ def main():
 
     # 2. 初始化 (显式加载 RL 模型)
     state_dim = 64
-    action_dim = 8
+    action_dim = CafeRLEnv.NUM_ACTIONS
 
     rl_agent = None
     if os.path.exists(model_path):
@@ -97,7 +97,7 @@ def main():
             valid_actions = []
             for a in range(env.action_dim):
                 if mask[a]:
-                    valid_actions.append((a, CafeRLEnv.LOCATION_NAMES[a], q_values[a]))
+                    valid_actions.append((a, CafeRLEnv.ACTION_NAMES[a], q_values[a]))
 
             print(f'\n    Step {step}: 位置={current_loc}, 已用时={elapsed:.1f}s')
             print(f'    携带杯: {[(t, c, tb) for t, c, tb in env.carried_cups]}')
@@ -109,8 +109,8 @@ def main():
             greedy_a = planner._greedy_action(state, mask)
             qnet_a = planner.rl_agent.select_action(state, mask, training=False)
 
-            print(f'    贪心动作为: {CafeRLEnv.LOCATION_NAMES[greedy_a]}')
-            print(f'    Q-Net 动作为: {CafeRLEnv.LOCATION_NAMES[qnet_a]}')
+            print(f'    贪心动作为: {CafeRLEnv.ACTION_NAMES[greedy_a]}')
+            print(f'    Q-Net 动作为: {CafeRLEnv.ACTION_NAMES[qnet_a]}')
             marker = '★ 不同!' if greedy_a != qnet_a else '  相同'
             print(f'    → {marker}')
 
