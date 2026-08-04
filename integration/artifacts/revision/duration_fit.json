@@ -1,0 +1,86 @@
+{
+  "evidence_type": "chronological_action_stratified_holdout",
+  "source": "integration/time_history.json",
+  "record_count": 68,
+  "train_count": 46,
+  "test_count": 22,
+  "split_fraction": 0.7,
+  "models": {
+    "navigate_factor": {
+      "log_mu": 0.025745419988039347,
+      "log_sigma": 0.16970529642475415,
+      "mean": 1.0408735480143299,
+      "median": 1.0000173830096355,
+      "cv": 0.17826888798829035,
+      "count": 28
+    },
+    "grab_seconds": {
+      "log_mu": 4.0696970233728615,
+      "log_sigma": 0.2562385414459227,
+      "mean": 60.669833302497864,
+      "median": 53.12543058395386,
+      "cv": 0.32339243178042315,
+      "count": 14
+    },
+    "place_seconds": {
+      "log_mu": 4.487028384986892,
+      "log_sigma": 0.2050745010721348,
+      "mean": 90.31221562623978,
+      "median": 85.48965919017792,
+      "cv": 0.21438163843646013,
+      "count": 4
+    },
+    "navigation_speed_mps": 0.058217135718990815
+  },
+  "train_diagnostics": {
+    "navigate_factor": {
+      "count": 28,
+      "nll": -0.3468650863763119,
+      "observed_mean": 1.0408735480143299
+    },
+    "grab_seconds": {
+      "count": 14,
+      "nll": 4.09127480502533,
+      "observed_mean": 60.669833302497864
+    },
+    "place_seconds": {
+      "count": 4,
+      "nll": 4.196584972190904,
+      "observed_mean": 90.31221562623978
+    },
+    "duration_prediction": {
+      "count": 46,
+      "mae_seconds": 11.96436801132855,
+      "rmse_seconds": 16.690855337850362,
+      "mean_error_seconds": 3.4873631968658856
+    }
+  },
+  "test_diagnostics": {
+    "navigate_factor": {
+      "count": 12,
+      "nll": 1.1180243829821335,
+      "observed_mean": 1.1983319625242694
+    },
+    "grab_seconds": {
+      "count": 7,
+      "nll": 6.761972800090474,
+      "observed_mean": 97.60799278531756
+    },
+    "place_seconds": {
+      "count": 3,
+      "nll": 4.036036803475586,
+      "observed_mean": 74.50692208607991
+    },
+    "duration_prediction": {
+      "count": 22,
+      "mae_seconds": 27.13158949030391,
+      "rmse_seconds": 46.68186370832567,
+      "mean_error_seconds": -13.829514185959521
+    }
+  },
+  "limitations": [
+    "The records are simulator-platform action logs, not physical trials.",
+    "Only seven placement records are available.",
+    "The split estimates transfer over time, not across independent sites."
+  ]
+}

@@ -15,6 +15,7 @@ CupDetector — 双目杯子检测与3D定位
         print(result.position)   # (x, y, z)
 """
 
+import json
 import os
 from dataclasses import dataclass
 
@@ -26,9 +27,10 @@ _DIR = os.path.dirname(os.path.abspath(__file__))
 _CONFIG_DIR = os.path.join(_DIR, 'config')
 
 # 杯子类型注册表：名称 → (onnx模型, 标定文件, 默认置信度阈值, x方向补偿量)
+# 固定的材质偏移不能跨采集场景泛化；任何补偿都应由当前标定集估计。
 CUP_TYPES = {
     'hot': ('coffe_cup_hot.onnx', 'stereo_calib.yaml', 0.25, 0.0),
-    'ice': ('coffee_cpu_ice.onnx', 'stereo_calib_ice.yaml', 0.05, -0.12),
+    'ice': ('coffee_cpu_ice.onnx', 'stereo_calib_ice.yaml', 0.05, 0.0),
 }
 DEFAULT_CUP_TYPE = 'hot'
 
@@ -245,8 +247,9 @@ class DualCupDetector:
     """
     双模型投票检测器。
 
-    同时加载目标类型和所有其他类型的模型，通过排除对方也认识的目标，
-    只返回"我认识但对方不认识"的杯子，避免误抓。
+    同时加载目标类型和其他类型的模型，并融合经过标定的模型响应与
+    材质外观证据。检测器置信度先按各自正样本标定尺度归一化，避免
+    将两个独立单类检测器的原始置信度直接比较。
 
     用法:
         detector = DualCupDetector(cup_type='hot')
@@ -263,70 +266,150 @@ class DualCupDetector:
         self._cup_type = cup_type
         self._target = CupDetector(cup_type=cup_type)
 
+        config_path = os.path.join(_CONFIG_DIR, 'type_evidence.json')
+        with open(config_path, encoding='utf-8') as handle:
+            self._evidence_config = json.load(handle)
+
         # 加载所有其他类型的模型作为排除器
         self._others = []
         for other_type in CUP_TYPES:
             if other_type != cup_type:
-                self._others.append(CupDetector(cup_type=other_type))
+                self._others.append((
+                    other_type, CupDetector(cup_type=other_type)))
+
+    @staticmethod
+    def _bbox_center(bbox):
+        return ((bbox[0] + bbox[2]) / 2.0,
+                (bbox[1] + bbox[3]) / 2.0)
+
+    def _collect_candidates(self, image):
+        """Merge detections from all models at matched image locations."""
+        raw = [
+            (bbox, self._cup_type, conf)
+            for bbox, conf in self._target._yolo_detect_all(image)
+        ]
+        for cup_type, detector in self._others:
+            raw.extend(
+                (bbox, cup_type, conf)
+                for bbox, conf in detector._yolo_detect_all(image)
+            )
+
+        groups = []
+        for bbox, cup_type, conf in sorted(
+                raw, key=lambda item: -item[2]):
+            cx, cy = self._bbox_center(bbox)
+            matched = None
+            for group in groups:
+                gcx, gcy = self._bbox_center(group['bbox'])
+                if ((cx - gcx) ** 2 + (cy - gcy) ** 2) ** 0.5 \
+                        < self.MATCH_DISTANCE:
+                    matched = group
+                    break
+            if matched is None:
+                matched = {'bbox': bbox, 'confidences': {}}
+                groups.append(matched)
+            matched['confidences'][cup_type] = max(
+                conf, matched['confidences'].get(cup_type, 0.0))
+        return groups
+
+    def _material_support(self, image, bbox):
+        """Return hot/ice support from saturated brown and blue pixels."""
+        x1, y1, x2, y2 = bbox
+        crop = image[y1:y2, x1:x2]
+        if crop.size == 0:
+            return {'hot': 0.5, 'ice': 0.5}
+
+        hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+        cfg = self._evidence_config['hsv']
+        hue, saturation, value = cv2.split(hsv)
+        valid = (
+            (saturation >= cfg['minimum_saturation'])
+            & (value >= cfg['minimum_value'])
+            & (value <= cfg['maximum_value'])
+        )
+        brown = valid & (hue >= cfg['brown_hue'][0]) \
+            & (hue <= cfg['brown_hue'][1])
+        blue = valid & (hue >= cfg['blue_hue'][0]) \
+            & (hue <= cfg['blue_hue'][1])
+        brown_count = float(np.count_nonzero(brown))
+        blue_count = float(np.count_nonzero(blue))
+        total = brown_count + blue_count
+        if total == 0:
+            return {'hot': 0.5, 'ice': 0.5}
+        return {'hot': brown_count / total, 'ice': blue_count / total}
+
+    def score_left(self, image):
+        """Score target-type candidates in one image without triangulation."""
+        if image is None:
+            raise ValueError('输入图像不能为 None')
+
+        scales = self._evidence_config['confidence_scale']
+        model_weight = float(self._evidence_config['model_weight'])
+        scores = []
+        for candidate in self._collect_candidates(image):
+            confidences = candidate['confidences']
+            target_conf = confidences.get(self._cup_type, 0.0)
+            target_norm = min(
+                target_conf / max(float(scales[self._cup_type]), 1e-6),
+                1.5,
+            )
+            other_norm = max((
+                min(conf / max(float(scales[cup_type]), 1e-6), 1.5)
+                for cup_type, conf in confidences.items()
+                if cup_type != self._cup_type
+            ), default=0.0)
+            model_support = target_norm / max(
+                target_norm + other_norm, 1e-6)
+            material_support = self._material_support(
+                image, candidate['bbox'])[self._cup_type]
+            evidence = (model_weight * model_support
+                        + (1.0 - model_weight) * material_support)
+            scores.append({
+                'bbox': candidate['bbox'],
+                'target_confidence': target_conf,
+                'other_confidence': max((
+                    conf for cup_type, conf in confidences.items()
+                    if cup_type != self._cup_type
+                ), default=0.0),
+                'model_support': model_support,
+                'material_support': material_support,
+                'evidence': evidence,
+            })
+        return sorted(scores, key=lambda item: -item['evidence'])
 
     def detect(self, left_img, right_img):
         """
         双模型投票检测。
 
-        1. 目标模型检测左目图像中所有杯子
-        2. 其他模型也检测左目图像中所有杯子
-        3. 目标模型的结果中，排除掉与其他模型位置重叠的目标
-        4. 剩余结果中取置信度最高的，执行完整的双目定位
+        1. 合并目标模型与对比模型的候选框
+        2. 按标定尺度归一化两个模型在同一位置的响应
+        3. 融合模型支持度与材质外观支持度
+        4. 对证据充分的最佳候选执行双目定位
         """
         if left_img is None or right_img is None:
             raise ValueError('输入图像不能为 None')
 
-        # 目标模型: 所有检测结果
-        target_results = self._target._yolo_detect_all(left_img)
-        if not target_results:
+        scored = self.score_left(left_img)
+        if not scored:
             return None
-
-        # 其他模型: 所有检测结果的 bbox 中心 + 置信度
-        other_centers = []
-        for other in self._others:
-            for bbox, conf in other._yolo_detect_all(left_img):
-                cx = (bbox[0] + bbox[2]) / 2.0
-                cy = (bbox[1] + bbox[3]) / 2.0
-                other_centers.append((cx, cy, conf))
-
-        # 投票: 对每个目标，计算 目标置信度 / 对方置信度（比值）
-        # 比值越大，说明目标模型比对方更确信这是自己的杯子
-        scored = []
-        for bbox, conf in target_results:
-            tcx = (bbox[0] + bbox[2]) / 2.0
-            tcy = (bbox[1] + bbox[3]) / 2.0
-
-            # 找对方模型在同一位置的最高置信度
-            other_conf = 0.0
-            for ocx, ocy, oc in other_centers:
-                dist = ((tcx - ocx) ** 2 + (tcy - ocy) ** 2) ** 0.5
-                if dist < self.MATCH_DISTANCE and oc > other_conf:
-                    other_conf = oc
-
-            # 比值: 目标置信度 / max(对方置信度, 极小值)
-            ratio = conf / max(other_conf, 1e-6)
-            scored.append((bbox, conf, ratio))
-
-        # 按比值降序，比值最大的最可能是目标杯子
-        scored.sort(key=lambda x: -x[2])
-        best_bbox, best_conf, _ = scored[0]
+        best = scored[0]
+        if best['evidence'] < self._evidence_config['minimum_evidence']:
+            return None
+        best_bbox = best['bbox']
+        best_conf = best['target_confidence']
 
         # 用目标模型完成完整检测（轮廓精修 + 双目定位）
         u_l, v_l = self._target._refine_center(left_img, best_bbox)
 
         # 右目检测: 在所有结果中找与左目 v 坐标最接近的（同一水平线）
-        right_results = self._target._yolo_detect_all(right_img)
-        if not right_results:
+        right_candidates = self._collect_candidates(right_img)
+        if not right_candidates:
             return None
 
         best_right = None
         best_v_diff = float('inf')
-        for r_bbox, r_conf in right_results:
+        for candidate in right_candidates:
+            r_bbox = candidate['bbox']
             r_u, r_v = self._target._refine_center(right_img, r_bbox)
             # 视差必须为正（右目像素 < 左目像素）且 v 坐标接近
             v_diff = abs(r_v - v_l)

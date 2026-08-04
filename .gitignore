@@ -56,3 +56,16 @@ Paper/run_output.txt
 # ========== 地图文件（含场景特定信息） ==========
 # 如需共享地图，取消下方注释
 # navigation/maps/
+
+# ========== 论文修订实验生成物 ==========
+# output/ 是可重新生成的打包副本，避免与源码和汇总结果重复。
+/output/
+
+# 原始 JSON 体积较大；仓库保留对应的 .json.gz 压缩文件。
+/integration/artifacts/revision/dynamic_simulation_benchmark.json
+/integration/artifacts/revision/replanning_benchmark.json
+/integration/artifacts/revision/scheduling_benchmark.json
+/integration/artifacts/revision/scalable_benchmark_smoke.json
+
+# 多随机种子训练历史可由训练脚本重新生成。
+/integration/artifacts/revision/*_training_history.json

@@ -137,6 +137,7 @@ class TaskPlanner:
     """
 
     LOCATION_NAMES = CafeRLEnv.LOCATION_NAMES
+    ACTION_NAMES = CafeRLEnv.ACTION_NAMES
     SPATIAL_CLUSTERS = CafeRLEnv.SPATIAL_CLUSTERS
 
     def __init__(self, scene_model: SceneModel = None,
@@ -269,8 +270,8 @@ class TaskPlanner:
                     state, action_mask, training=False)
                 # 调试: 打印 RL 选择的动作和 Q 值
                 q_vals = self.rl_agent.get_q_values(state)
-                allowed = [self.LOCATION_NAMES[i] for i, m in enumerate(action_mask) if m]
-                chosen = self.LOCATION_NAMES[action]
+                allowed = [self.ACTION_NAMES[i] for i, m in enumerate(action_mask) if m]
+                chosen = self.ACTION_NAMES[action]
                 print(f'  [RL调度] 当前位置={self._env.current_loc}, '
                       f'携带={len(self._env.carried_cups)}杯, '
                       f'可选={allowed}, 选择={chosen}(idx={action})')
@@ -298,7 +299,7 @@ class TaskPlanner:
         total_cost = sum(s.estimated_cost for s in steps)
         total_distance = self._env.total_distance
         delivery_distance = self._compute_delivery_distance(steps)
-        bar_visits = self._count_bar_visits(action_sequence)
+        bar_visits = self._env.trip_count
 
         return ExecutionPlan(
             steps=steps,
@@ -314,7 +315,7 @@ class TaskPlanner:
 
     def _greedy_action(self, state: np.ndarray,
                        action_mask: np.ndarray) -> int:
-        """贪心策略: 优先完成当前携带杯的配送, 其次去吧台取杯。"""
+        """Capacity-aware nearest/earliest-deadline fallback policy."""
         current_loc = self._env.current_loc
         best_action = 0
         best_score = -float('inf')
@@ -322,31 +323,38 @@ class TaskPlanner:
         for action in range(self._env.action_dim):
             if not action_mask[action]:
                 continue
-            target = self.LOCATION_NAMES[action]
-            dist = self._env._get_distance(current_loc, target)
-
-            priority = 0.0
-            # 携带杯时, 优先去目标桌
-            if self._env.carried_cups:
-                for tid, ctype, ttable in self._env.carried_cups:
-                    if f'table{ttable}' == target:
-                        priority = 30.0
-                        break
-                if priority == 0 and target == 'bar':
-                    priority = 5.0
+            if action >= self._env.NUM_LOCATIONS:
+                table_num = action - self._env.NUM_LOCATIONS + 1
+                candidates = [
+                    t for t in self._env._unfetched_tasks()
+                    if t.target_table == table_num
+                ]
+                deadline = min(
+                    (t.deadline for t in candidates if t.deadline > 0),
+                    default=float('inf'))
+                urgency = (20.0 / max(deadline - self._env.elapsed_time, 1.0)
+                           if deadline < float('inf') else 0.0)
+                batching_bonus = 15.0 if self._env.carried_cups else 0.0
+                score = 20.0 + urgency + batching_bonus
             else:
-                # 空手时, 去吧台取杯
-                if target == 'bar':
-                    priority = 20.0
-
-            # 空间感知: 同侧桌优先
-            if self._env.carried_cups and target.startswith('table'):
-                for tid, ctype, ttable in self._env.carried_cups:
-                    carried_target = f'table{ttable}'
-                    if self._same_side(carried_target, target):
-                        priority += 5.0
-
-            score = priority - dist
+                target = self.LOCATION_NAMES[action]
+                dist = self._env._get_distance(current_loc, target)
+                priority = 20.0 if target == 'bar' else 0.0
+                if target.startswith('table'):
+                    table_num = int(target.replace('table', ''))
+                    task_ids = {
+                        tid for tid, _ctype, ttable in self._env.carried_cups
+                        if ttable == table_num
+                    }
+                    deadlines = [
+                        t.deadline for t in self._env.tasks
+                        if t.task_id in task_ids and t.deadline > 0
+                    ]
+                    priority = 30.0
+                    if deadlines:
+                        priority += 20.0 / max(
+                            min(deadlines) - self._env.elapsed_time, 1.0)
+                score = priority - dist
             if score > best_score:
                 best_score = score
                 best_action = action
@@ -647,16 +655,47 @@ class TaskPlanner:
 
     def _actions_to_steps(self, action_sequence: List[Tuple[int, dict]],
                           start_loc: str) -> List[ExecutionStep]:
-        """将 RL 动作序列转换为执行步骤 (支持多杯)。"""
+        """Convert navigation and explicit pickup actions to robot steps."""
         steps = []
         step_id = 0
         current_loc = start_loc
+        index = 0
+        while index < len(action_sequence):
+            action, info = action_sequence[index]
+            if action >= self._env.NUM_LOCATIONS:
+                grab_events = []
+                while (index < len(action_sequence)
+                       and action_sequence[index][0] >= self._env.NUM_LOCATIONS):
+                    grab_events.extend(
+                        event for event in action_sequence[index][1].get('events', [])
+                        if event.startswith('grab_'))
+                    index += 1
+                orders = []
+                for event in grab_events:
+                    cup_type, table_num = event.replace('grab_', '').split('_table')
+                    orders.append({
+                        'cup_type': cup_type,
+                        'target_table': int(table_num),
+                    })
+                names = [
+                    f"{order['target_table']}号桌"
+                    f"{'热咖啡' if order['cup_type'] == 'hot' else '冰咖啡'}"
+                    for order in orders
+                ]
+                dual = len(orders) > 1
+                steps.append(ExecutionStep(
+                    step_id=step_id,
+                    action='grab',
+                    target='bar',
+                    description=('双臂抓取' if dual else '抓取') + '、'.join(names),
+                    estimated_cost=3.0 if dual else 2.0,
+                    metadata={'dual': dual, 'orders': orders},
+                ))
+                step_id += 1
+                continue
 
-        for action, info in action_sequence:
             target = self.LOCATION_NAMES[action]
             events = info.get('events', [])
-
-            # 导航步骤
             dist = self._env._get_distance(current_loc, target)
             if dist > 0.01:
                 steps.append(ExecutionStep(
@@ -668,47 +707,7 @@ class TaskPlanner:
                 ))
                 step_id += 1
                 current_loc = target
-
-            # 操作步骤: 抓取事件合并处理
-            grab_events = [e for e in events if e.startswith('grab_')]
-            deliver_events = [e for e in events if e.startswith('deliver_table')]
-
-            if grab_events:
-                if len(grab_events) > 1:
-                    # 多杯同时抓取: 生成一个带 dual 标记的步骤
-                    names = []
-                    for ge in grab_events:
-                        pts = ge.replace('grab_', '').split('_table')
-                        ct = '热咖啡' if pts[0] == 'hot' else '冰咖啡'
-                        names.append(f'{pts[1]}号桌{ct}')
-                    desc = '双臂抓取' + '、'.join(names)
-                    steps.append(ExecutionStep(
-                        step_id=step_id,
-                        action='grab',
-                        target='bar',
-                        description=desc,
-                        estimated_cost=3.0,
-                        metadata={'dual': True},
-                    ))
-                    step_id += 1
-                else:
-                    # 单杯抓取
-                    parts = grab_events[0].replace('grab_', '').split('_table')
-                    cup_type = parts[0]
-                    table_num = parts[1] if len(parts) > 1 else '?'
-                    cup_name = '热咖啡' if cup_type == 'hot' else '冰咖啡'
-                    steps.append(ExecutionStep(
-                        step_id=step_id,
-                        action='grab',
-                        target='bar',
-                        description=f'抓取{cup_name} (送往{table_num}号桌)',
-                        estimated_cost=2.0,
-                        metadata={'cup_type': cup_type, 'target_table': table_num},
-                    ))
-                    step_id += 1
-
-            # 放置事件
-            for event in deliver_events:
+            for event in (e for e in events if e.startswith('deliver_table')):
                 table_num = event.replace('deliver_table', '')
                 steps.append(ExecutionStep(
                     step_id=step_id,
@@ -718,18 +717,19 @@ class TaskPlanner:
                     estimated_cost=2.0,
                 ))
                 step_id += 1
+            index += 1
 
         return steps
 
     def _count_bar_visits(self, action_sequence: List[Tuple[int, dict]]) -> int:
-        """统计有效的吧台访问次数 (到达吧台时有抓取动作才算一次)。"""
+        """Count contiguous pickup groups, each representing one bar visit."""
         count = 0
-        for action, info in action_sequence:
-            target = self.LOCATION_NAMES[action]
-            if target == 'bar':
-                events = info.get('events', [])
-                if any(e.startswith('grab_') for e in events):
-                    count += 1
+        previous_was_pickup = False
+        for action, _info in action_sequence:
+            is_pickup = action >= self._env.NUM_LOCATIONS
+            if is_pickup and not previous_was_pickup:
+                count += 1
+            previous_was_pickup = is_pickup
         return count
 
     def _compute_min_trips(self, tasks: List[DeliveryTask]) -> int:

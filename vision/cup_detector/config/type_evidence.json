@@ -1,0 +1,19 @@
+{
+  "calibration_sessions": {
+    "hot": "data_1773569844.4680681",
+    "ice": "data_1774197614.6753004"
+  },
+  "confidence_scale": {
+    "hot": 0.52,
+    "ice": 0.10
+  },
+  "model_weight": 0.35,
+  "minimum_evidence": 0.55,
+  "hsv": {
+    "minimum_saturation": 55,
+    "minimum_value": 25,
+    "maximum_value": 250,
+    "brown_hue": [0, 35],
+    "blue_hue": [85, 140]
+  }
+}

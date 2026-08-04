@@ -1,280 +1,205 @@
-# ProMeta: Probabilistic Meta-Cognitive Replanning for Dual-Arm Cafe Service Robots
+# ProMeta: Risk-Aware Capacity Scheduling and Execution Monitoring
 
-<div align="center">
-
-**A full-stack autonomous robot system for cafe table delivery — from LLM dialogue to physical cup placement.**
+ProMeta is a rolling-horizon scheduler for dynamic cafe-service workflows. It
+constructs capacity-feasible delivery batches, estimates each order's on-time
+probability, ranks candidate plans by priority-aware service objectives, and
+updates navigation and service-duration models from execution feedback.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)]()
-[![ROS2 Jazzy](https://img.shields.io/badge/ROS2-Jazzy-green.svg)]()
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](https://www.python.org/)
 
-</div>
+## Scope
 
----
+The revised paper establishes a **simulation-level scheduling contribution**.
+Its primary evidence comes from controlled event-driven experiments covering
+dynamic arrivals, duration shifts, bounded search, exact-reference quality,
+map transfer, calibration, and parameter sensitivity.
 
-## Abstract
+The ROS 2 navigation, stereo-vision, and dual-arm modules are retained as
+implementation context. They do not, by themselves, establish physical-robot
+reliability, collision safety, grasp success, or end-to-end deployment success.
 
-We present an integrated autonomous service robot system that performs end-to-end cafe delivery: a customer issues a natural language order (e.g., "send an iced coffee to table 3"), and the robot autonomously navigates to the bar, locates and grasps the target cup via stereo vision, delivers it to the specified table, and returns. The system addresses key challenges in **transparent object detection**, **dual-model disambiguation**, **multi-cup carrying with spatial-temporal optimization**, and **probabilistic time-aware replanning**.
+## Method
 
----
+At each planning event, ProMeta:
 
-## System Overview
+1. observes released orders and measured action durations;
+2. updates separate navigation and service-time scales;
+3. enumerates or bounds capacity-feasible ordered batches;
+4. estimates `P(C_i <= d_i)` for each released order;
+5. ranks plans lexicographically by priority-weighted on-time utility, on-time
+   count, expected lateness, and travel distance;
+6. executes the first batch and replans after new releases or execution events.
 
-```
-User: "Please send an iced coffee to table 3"
-      │
-      ▼
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│  LLM Dialog  │───→│  Nav to Bar  │───→│ Vision+Grasp │───→│  Nav to Table│───→│  Place Cup  │
-│  Extract     │    │  Nav2 Plan   │    │ Stereo+Arm   │    │  Nav2 Plan   │    │  Arm Place  │
-│ (Integration)│    │ (Navigation) │    │(Vision+Manip)│    │ (Navigation) │    │(Manipulation)│
-└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
-```
+The current paper title is:
 
-The system integrates four core capabilities into a closed-loop pipeline:
+> **ProMeta: Risk-Aware Capacity Scheduling and Execution Monitoring for
+> Dynamic Cafe-Service Workflows**
 
-| Module | Capability | Key Technology |
-|--------|-----------|---------------|
-| **Navigation** | SLAM mapping, path planning, autonomous navigation | ROS2 Nav2, SLAM Toolbox, Twist decomposition |
-| **Vision** | Cup detection, stereo localization, 3D coordinate recovery | YOLOv8, stereo calibration, dual-model voting |
-| **Manipulation** | Visual-guided grasping, precise placement | Forward kinematics, coordinate transform |
-| **Integration** | LLM dialogue, RL scheduling, time-aware replanning | DQN, probabilistic prediction, online replanning |
+## Reproduce The Paper Experiments
 
----
-
-## Key Contributions
-
-### 1. Two-Stage Detection with Contour Refinement for Transparent Cups
-
-Transparent/semi-transparent cups (e.g., iced coffee cups) present a fundamental challenge for YOLO-based detectors due to low visual contrast. We propose a **two-stage detection pipeline**:
-
-- **Stage 1 (Coarse)**: YOLO provides initial bounding box estimation
-- **Stage 2 (Fine)**: Otsu thresholding + morphological contour extraction within the ROI refines the center to the **contour centroid**, which better reflects the actual cup body position
-
-This approach achieves sub-pixel center accuracy and naturally handles the **centroid offset** caused by transparent liquid surfaces (measured ~0.12m in world coordinates), which would cause systematic grasping failure if using the bounding box center directly.
-
-### 2. Dual-Model Voting for Cup Type Disambiguation
-
-A single YOLO model often confuses cup types (hot vs. ice) when they share similar shapes. We introduce a **dual-model voting mechanism**:
-
-- Load both the target cup model and the "other" cup model
-- For each detection, compute the **confidence ratio**: `target_conf / max(other_conf, ε)`
-- Only accept detections where the target model is significantly more confident than the other model
-- This effectively eliminates cross-type false positives without requiring a multi-class detector
-
-### 3. Spatial-Temporal RL Scheduler with Multi-Cup Carrying
-
-We formulate the multi-order delivery problem as an MDP and train a DQN agent to optimize delivery sequences:
-
-- **Multi-cup carrying**: The dual-arm robot can carry up to 2 cups simultaneously, reducing round trips to the bar
-- **Spatial awareness**: Sinusoidal spatial embeddings encode table positions and zone clustering, enabling the agent to learn that same-side tables should be served consecutively
-- **Temporal awareness**: Deadline-urgency features drive priority decisions
-
-| Strategy | Same-side Tables | Distance Saved |
-|----------|-----------------|---------------|
-| Sequential (baseline) | bar → T2 → bar → T3 | — |
-| RL (ours) | bar(2 cups) → T2 → T3 | **40.9%** |
-
-*Table 2→Table 3 same-side: 3.65m direct vs. 6.18m via bar detour*
-
-### 4. Probabilistic Time Prediction with Online Replanning
-
-Instead of deterministic time estimates, we model task completion time as a probability distribution:
-
-- **Probabilistic prediction**: `P(completion ≤ deadline) = 0.92` rather than "estimated 17.5s"
-- **Opportunity-constrained scheduling**: Only accept plans where `P(on-time) ≥ 1-ε`
-- **Online replanning**: Continuously monitor execution; if completion probability drops below threshold, trigger replanning with updated estimates
-
----
-
-## Method Details
-
-### Navigation Pipeline
-
-```
-rabo Simulator ──→ Topic Bridge ──→ ROS2 Ecosystem
-                                      ├── SLAM Toolbox (mapping)
-                                      ├── Nav2 (path planning)
-                                      └── Twist decomposition (angular/linear priority)
-```
-
-- **SLAM mapping**: Uses laser scan data via `slam_toolbox` to build occupancy grid maps
-- **Nav2 navigation**: AMCL localization + DWA local planner + behavior tree
-- **Twist decomposition**: Separates rotation and translation commands to avoid jerky motion
-
-### Stereo Vision Pipeline
-
-```
-Left/Right Images ──→ YOLO Detection ──→ Dual-Model Voting ──→ Stereo Matching ──→ 3D Localization
-                          │                                              │
-                          ▼                                              ▼
-                   Bounding Box                                    Contour Refinement
-                   (Coarse Center)                                (Fine Centroid)
-```
-
-- **Stereo calibration**: Zhang's method with 56 image pairs, yielding reprojection error < 0.3px
-- **Disparity computation**: Bounding box centers matched across left/right images
-- **3D recovery**: Triangulation using rotation matrix **R** and translation vector **t** from stereo calibration
-
-### RL Formulation
-
-| Component | Design |
-|-----------|--------|
-| **State (58-dim)** | Current location (8) + carried cups info (16) + remaining tasks (6) + distance features (8) + spatial embedding (16) + meta features (4) |
-| **Action** | 8 discrete: {home, bar, table1-6} |
-| **Reward** | Delivery completion (+20), same-side bonus (+5), en-route bonus (+3), distance cost (-d/10), invalid action (-5) |
-| **Network** | DQN with 128-dim hidden layers, experience replay (10K buffer), target network update every 10 steps |
-
----
-
-## Project Structure
-
-```
-cafe_service/
-├── config.py                        # Global configuration (topics, IDs, robot parameters)
-├── requirements.txt                 # Python dependencies
-│
-├── navigation/                      # SLAM mapping + Nav2 autonomous navigation
-│   ├── topic_bridge.py              #   rabo ↔ ROS2 topic bridge
-│   ├── mapping.py                   #   SLAM mapping script
-│   ├── navigator.py                 #   Navigation wrapper class
-│   ├── set_goals.py                 #   Goal point setup
-│   └── navigation.py                #   Navigation execution
-│
-├── vision/                          # Stereo vision + YOLO cup detection
-│   ├── cup_detector/                #   Deployed detection module
-│   │   ├── detector.py              #     CupDetector + DualCupDetector
-│   │   └── config/                  #     ONNX models + calibration files
-│   ├── stereo_localization/         #   Stereo calibration + localization
-│   ├── yolo_training/               #   YOLO training pipeline
-│   ├── create_positon_img_data/     #   Calibration data collection
-│   └── demo/                        #   Offline detection demo
-│
-├── manipulation/                    # Robotic arm grasping + placing
-│   ├── serve.py                     #   Serve class (grab + place interface)
-│   ├── demo_grab_cup.py             #   Vision-guided grasping demo
-│   └── demo_place_cup.py            #   Placing demo
-│
-└── integration/                     # System integration + LLM dialogue
-    ├── chat_delivery.py             #   Full pipeline (dialogue + delivery)
-    ├── rl_delivery.py               #   RL-enhanced delivery
-    ├── rl_agent.py                  #   DQN agent + environment
-    ├── task_planner.py              #   Multi-strategy task planner
-    ├── time_predictor.py            #   Probabilistic time predictor
-    ├── scene_model.py               #   Scene graph + spatial embedding
-    ├── experiment.py                #   Reproducible experiment script
-    └── points.txt                   #   Navigation waypoints
-```
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- **rabo Simulator**: Access from [www.rabo.cc](https://www.rabo.cc) (provides the cafe simulation scene)
-- **ROS2 Jazzy** with Nav2 stack
-- **Python 3.12** with venv
-
-### 1. Set Up the Simulation Scene
-
-1. Visit [www.rabo.cc](https://www.rabo.cc) and log in via WeChat
-2. Navigate to **Plaza → Cafe Service Robot → Copy**
-3. Create and link a development environment
-
-### 2. Install Dependencies
+### 1. Install
 
 ```bash
-# Clone the repository
-git clone https://github.com/rl-team2026/cafe_service.git
-cd cafe_service
+git clone https://github.com/rl-team2026/ProMeta.git
+cd ProMeta
 
-# Create virtual environment (with system-site-packages for ROS2 access)
-python3 -m venv venv --system-site-packages
-source venv/bin/activate
-
-# Install Python dependencies
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-
-# Install ROS2 dependencies (system-level)
-sudo apt install -y ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
-    ros-jazzy-slam-toolbox ros-jazzy-teleop-twist-keyboard \
-    ros-jazzy-cv-bridge ros-jazzy-tf2-ros \
-    ros-jazzy-rabo-robocap-msgs
 ```
 
-### 3. Configure API Key
+The scheduling benchmarks require NumPy and SciPy. Plot generation additionally
+requires Matplotlib. The platform-facing modules require the ROS 2 and rabo.cc
+dependencies listed in `requirements.txt` and the module READMEs.
 
-Set your DashScope (Alibaba Cloud) API key as an environment variable for LLM dialogue:
+### 2. Primary Dynamic Benchmark
 
 ```bash
-export DASHSCOPE_API_KEY="your-api-key-here"
+python integration/dynamic_simulation_benchmark.py \
+  --missions-per-regime 500 \
+  --output integration/artifacts/revision/dynamic_simulation_benchmark.json
+
+python integration/analyze_dynamic_simulation.py
 ```
 
-### 4. Run the System
+This benchmark runs 3,000 paired missions across six workload and duration-shift
+regimes. All methods receive the same tasks and action-duration realizations.
+
+### 3. Duration Fitting, Scale, Transfer, And Sensitivity
 
 ```bash
-# Start the simulation in rabo.cc, then:
-source /data/venv/bin/activate
-python /data/cafe_service/integration/chat_delivery.py
+python integration/validate_duration_history.py
+python integration/scalable_simulation_benchmark.py
+python integration/analyze_scalable_benchmark.py
 ```
 
-### 5. Run Experiments
+The scale study covers 6, 10, 20, 30, and 50 released orders on the cafe map and
+three Solomon-derived geometries. Six-order cases include a complete-enumeration
+reference.
+
+### 4. Replanning Stress Test
 
 ```bash
-cd integration
-
-# Run all comparative experiments
-python experiment.py
-
-# Train RL agent first, then run experiments
-python experiment.py --train --episodes 1000
+python integration/replanning_benchmark.py \
+  --missions 5000 \
+  --output integration/artifacts/revision/replanning_benchmark.json
 ```
 
----
+### 5. Double DQN Diagnostic
 
-## Experimental Results
+```bash
+python integration/research_benchmark.py
+```
 
-We evaluate three scheduling strategies across scenarios with varying spatial correlation:
+Double DQN is a supporting implementation diagnostic, not the primary ProMeta
+planner. The paper's main scheduling claims come from the rolling-horizon
+benchmarks above.
 
-| Scenario | Spatial Correlation | Sequential Distance | RL Distance | Improvement |
-|----------|-------------------|--------------------|-------------|-------------|
-| Same-side 2 tables | High | Baseline | — | **30-40%** |
-| Opposite-side 2 tables | Low | Baseline | — | **10-20%** |
-| Mixed 3 tables | Medium | Baseline | — | **20-30%** |
-| Same-side 3 tables | High | Baseline | — | **35-45%** |
-| 5 tables mixed | Complex | Baseline | — | **25-35%** |
+### 6. Vision Session Evaluation
 
-Key findings:
-- **Spatial clustering is the dominant factor**: Same-side tables benefit most from multi-cup carrying
-- **RL learns TSP-like routing**: Greedy nearest-neighbor + same-side prioritization emerges naturally
-- **Bar round-trips are the bottleneck**: Reducing bar visits from N to ⌈N/2⌉ is the primary efficiency gain
+```bash
+python vision/evaluate_revision.py
+```
 
----
+The checked-in vision summary reports an independent ice-cup session only. It
+must not be interpreted as balanced hot/ice test accuracy.
+
+### 7. Tests
+
+```bash
+python -m unittest integration.tests.test_revision_core
+```
+
+The suite covers deterministic generation, capacity constraints, bounded-search
+behavior, duration fitting, planner interfaces, and Double DQN masking.
+
+## Evidence And Results
+
+The evidence manifest distinguishes measured records, controlled simulation,
+and unsupported physical-system claims:
+
+- [`integration/artifacts/revision/EVIDENCE_MANIFEST.md`](integration/artifacts/revision/EVIDENCE_MANIFEST.md)
+
+Headline results from the primary dynamic benchmark are:
+
+| Method | Tasks on time | Priority utility | Distance (m) | Brier | ECE |
+|---|---:|---:|---:|---:|---:|
+| Spatial-2 | 39.22% | 40.09% | **44.13** | - | - |
+| Deterministic RH + update | 43.01% | 48.53% | 44.91 | - | - |
+| ProMeta, fixed model | 43.96% | 50.47% | 46.67 | 0.049 | 0.050 |
+| **ProMeta** | **45.01%** | **51.86%** | 46.80 | **0.033** | **0.025** |
+
+Relative to adaptive deterministic rolling horizon, ProMeta improves task-level
+on-time completion by 2.08 percentage points and priority-weighted utility by
+3.33 points. Spatial-2 remains the distance leader; the reported result is a
+timeliness-distance tradeoff, not universal dominance.
+
+Large raw benchmark records are stored as compressed JSON:
+
+```bash
+gzip -dk integration/artifacts/revision/dynamic_simulation_benchmark.json.gz
+gzip -dk integration/artifacts/revision/replanning_benchmark.json.gz
+gzip -dk integration/artifacts/revision/scheduling_benchmark.json.gz
+```
+
+## Repository Layout
+
+```text
+ProMeta/
+├── integration/
+│   ├── dynamic_simulation_benchmark.py   # primary paired benchmark
+│   ├── scalable_simulation_benchmark.py  # scale, exact, transfer, sensitivity
+│   ├── replanning_benchmark.py           # replanning stress test
+│   ├── research_benchmark.py             # supporting Double DQN diagnostic
+│   ├── analyze_dynamic_simulation.py     # tables and figures
+│   ├── analyze_scalable_benchmark.py     # tables and figures
+│   ├── validate_duration_history.py      # fit/holdout timing analysis
+│   ├── tests/                            # regression tests
+│   ├── benchmarks/solomon/               # public benchmark geometries
+│   └── artifacts/revision/               # paper evidence and summaries
+├── vision/
+│   ├── evaluate_revision.py              # session-level perception evaluation
+│   └── cup_detector/                     # calibrated detector implementation
+├── navigation/                           # ROS 2/Nav2 implementation context
+├── manipulation/                         # dual-arm implementation context
+└── config.py                             # platform-facing configuration
+```
+
+## Platform Implementation Context
+
+The following files are retained for integration work but are not canonical
+paper-evaluation entry points:
+
+- `integration/chat_delivery.py`: dialogue-to-delivery platform pipeline;
+- `integration/rl_delivery.py`: platform execution with the learned policy;
+- `integration/demo_cafe_service.py`: integration demonstration;
+- `integration/experiment.py`: earlier comparative experiment driver;
+- `navigation/` and `manipulation/`: ROS 2 and dual-arm interfaces.
+
+Keeping these modules makes the implementation boundary inspectable. Results
+from them should not be cited as physical trials unless per-trial logs and a
+prespecified evaluation protocol are supplied.
 
 ## Citation
 
-If you find this work useful, please cite:
-
 ```bibtex
-@misc{prometa2026,
-  title={ProMeta: Probabilistic Meta-Cognitive Replanning for Dual-Arm Cafe Service Robots},
-  author={Chuanyu Da},
-  year={2026},
-  url={https://github.com/rl-team2026/cafe_service}
+@misc{da2026prometa,
+  title  = {ProMeta: Risk-Aware Capacity Scheduling and Execution Monitoring
+            for Dynamic Cafe-Service Workflows},
+  author = {Chuanyu Da and Tongchun Du and Tianqing Liu and Jiahao Gao and
+            Biao Jie and Sheng Xu},
+  year   = {2026},
+  url    = {https://github.com/rl-team2026/ProMeta}
 }
 ```
 
----
-
 ## Acknowledgments
 
-- [rabo.cc](https://www.rabo.cc) — Simulation platform and robot SDK
-- [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) — Object detection framework
-- [ROS2 Nav2](https://github.com/ros-planning/navigation2) — Navigation stack
-
----
+This project uses the [rabo.cc](https://www.rabo.cc) simulation platform,
+[Ultralytics YOLO](https://github.com/ultralytics/ultralytics), and
+[ROS 2 Navigation](https://github.com/ros-navigation/navigation2).
 
 ## License
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+This repository is released under the [MIT License](LICENSE).

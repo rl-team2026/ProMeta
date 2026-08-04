@@ -1,0 +1,7 @@
+{
+  "duration_train_count": 46,
+  "duration_test_count": 22,
+  "duration_test_mae_seconds": 27.13158949030391,
+  "mean_exact_priority_gap_pct": 1.87463104872477,
+  "max_50_task_prometa_ms": 1809.3881748005515
+}

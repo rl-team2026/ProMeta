@@ -62,8 +62,10 @@ except ModuleNotFoundError:
 # ─── 配置 ───
 POINTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'points.txt')
 MAP_PATH = os.path.join(ROOT_DIR, 'navigation', 'maps', 'map.yaml')
-MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cafe_dqn_model.pth')
-RECORDS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'nav_records.json')
+MODEL_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), 'cafe_dqn_model_revision.pth')
+RECORDS_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), 'nav_record.json')
 
 SESSION_ID = 'rl_delivery_001'
 
@@ -129,7 +131,7 @@ class RLAgentBot:
             env_tmp = CafeRLEnv(scene_model=self.scene)
             agent = DQNAgent(
                 state_dim=env_tmp.state_dim,
-                action_dim=SceneModel.NUM_LOCATIONS,
+                action_dim=env_tmp.action_dim,
             )
             loaded = False
             if model_path and os.path.exists(model_path):
@@ -517,7 +519,7 @@ class RLAgentBot:
                             if should_replan:
                                 # 自动决策: 绝不阻塞主线程等待用户输入
                                 # 机械臂可能正拿着可乐, 阻塞会导致姿态偏移和掉落
-                                prob = replan_info.get('probability', 0.5)
+                                prob = replan_info.get('completion_prob', 0.5)
                                 if prob < 0.3:
                                     # 高风险: 自动取消低优先级任务, 清空臂后重规划
                                     self._send_reply(
@@ -536,20 +538,12 @@ class RLAgentBot:
                                             current_loc = self._nearest_location(x, y)
                                     break
                                 else:
-                                    # 中低风险: 自动延长 deadline, 不中断当前操作
-                                    new_deadline = self._mission_deadline * 1.5
-                                    self._mission_deadline = new_deadline
-                                    for t in remaining_tasks:
-                                        if t.deadline > 0:
-                                            t.deadline = max(t.deadline, new_deadline)
-                                    self.replan_monitor.extend_deadline(new_deadline)
+                                    # 中等风险: 保持原deadline并重新计算任务顺序
                                     self._send_reply(
                                         '⚠️ 检测到障碍物, 完成概率{:.0f}%, '
-                                        '已自动延长时限至{:.0f}s'.format(
-                                            prob * 100, new_deadline))
-                                    # 清理 _dual_mode (不释放夹爪, 杯子还在手上)
-                                    if self.serve and hasattr(self.serve, '_dual_mode'):
-                                        self.serve._dual_mode = False
+                                        '正在保持原时限重新规划'.format(prob * 100))
+                                    replan_triggered = True
+                                    break
 
                     elif step.action == 'grab':
                         self._execute_grab(step)
@@ -595,6 +589,25 @@ class RLAgentBot:
                         remaining_tasks = [
                             t for t in remaining_tasks
                             if t.target_name != target]
+
+                    if (self._mission_deadline > 0 and not replan_triggered):
+                        remaining_subtasks = self._remaining_subtasks_after(
+                            plan, step, current_loc)
+                        if remaining_subtasks:
+                            replan_info = self.replan_monitor.on_subtask_complete(
+                                remaining_subtasks)
+                            if replan_info:
+                                prob = replan_info.get('completion_prob', 0.0)
+                                self._send_reply(
+                                    '⏱️ 在线评估: 按时完成概率{:.0f}%, '
+                                    '正在重新规划剩余任务'.format(prob * 100))
+                                if prob < 0.3:
+                                    kept = self._cancel_low_priority_tasks(
+                                        remaining_tasks)
+                                    remaining_tasks.clear()
+                                    remaining_tasks.extend(kept)
+                                replan_triggered = True
+                                break
                 except Exception as e:
                     print(f'[RL] 步骤 {step.step_id} 执行失败: {e}')
                     continue
@@ -665,7 +678,22 @@ class RLAgentBot:
                                     current_step: ExecutionStep,
                                     current_loc: str) -> Tuple[bool, dict]:
         """检查障碍物是否触发重规划。"""
-        # 构建剩余子任务列表
+        remaining_subtasks = self._remaining_subtasks_after(
+            plan, current_step, current_loc)
+        if not remaining_subtasks:
+            return False, {}
+
+        elapsed = self.replan_monitor.get_elapsed_time()
+        should_replan, info = self.replan_monitor.check_replan_with_obstacle(
+            remaining_subtasks, elapsed, self._mission_deadline, obstacle_info)
+
+        return should_replan, info
+
+    @staticmethod
+    def _remaining_subtasks_after(plan: ExecutionPlan,
+                                  current_step: ExecutionStep,
+                                  current_loc: str) -> list:
+        """Translate the unexecuted suffix of a plan into time-model tasks."""
         remaining_subtasks = []
         prev_loc = current_loc
         found_current = False
@@ -682,15 +710,7 @@ class RLAgentBot:
                 remaining_subtasks.append(('grab', 'bar', 'bar'))
             elif step.action == 'place':
                 remaining_subtasks.append(('place', prev_loc, prev_loc))
-
-        if not remaining_subtasks:
-            return False, {}
-
-        elapsed = self.replan_monitor.get_elapsed_time()
-        should_replan, info = self.replan_monitor.check_replan_with_obstacle(
-            remaining_subtasks, elapsed, self._mission_deadline, obstacle_info)
-
-        return should_replan, info
+        return remaining_subtasks
 
     def _apply_replan_decision(self, decision: dict,
                                 remaining_tasks: List[DeliveryTask],
@@ -1001,7 +1021,7 @@ def run_sim(args):
         env_tmp = CafeRLEnv(scene_model=scene)
         rl_agent = DQNAgent(
             state_dim=env_tmp.state_dim,
-            action_dim=SceneModel.NUM_LOCATIONS,
+            action_dim=env_tmp.action_dim,
         )
         if os.path.exists(MODEL_PATH):
             rl_agent.load_model(MODEL_PATH)
