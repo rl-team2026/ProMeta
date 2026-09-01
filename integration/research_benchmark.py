@@ -14,6 +14,7 @@ from typing import Callable, Dict, List
 
 import numpy as np
 
+from dynamic_simulation_benchmark import enumerate_plans
 from rl_agent import (CafeRLEnv, DQNAgent, DeliveryTask, clone_tasks,
                       set_global_seed, train)
 
@@ -100,6 +101,103 @@ def edf_policy(env: CafeRLEnv) -> int:
     if env._unfetched_tasks():
         return CafeRLEnv.LOCATION_NAMES.index('bar')
     return CafeRLEnv.LOCATION_NAMES.index('home')
+
+
+def normal_cdf(value: float) -> float:
+    return 0.5 * (1.0 + math.erf(value / math.sqrt(2.0)))
+
+
+def evaluate_static_prometa_plan(plan, tasks: List[DeliveryTask],
+                                 coefficient_of_variation: float = 0.18):
+    """Score a capacity-two plan under the diagnostic's fixed-time model."""
+    env = CafeRLEnv()
+    elapsed = env._get_distance('home', 'bar') / env.NAV_SPEED
+    variance = (elapsed * coefficient_of_variation) ** 2
+    route_distance = env._get_distance('home', 'bar')
+    probabilities = {}
+    expected_lateness = 0.0
+
+    for batch_index, batch in enumerate(plan):
+        current = 'bar'
+        for _task_id in batch:
+            elapsed += env.GRAB_TIME
+            variance += (env.GRAB_TIME * coefficient_of_variation) ** 2
+        for task_id in batch:
+            task = tasks[task_id]
+            navigation = (env._get_distance(current, task.target_name)
+                          / env.NAV_SPEED)
+            elapsed += navigation
+            variance += (navigation * coefficient_of_variation) ** 2
+            route_distance += env._get_distance(current, task.target_name)
+            elapsed += env.PLACE_TIME
+            variance += (env.PLACE_TIME * coefficient_of_variation) ** 2
+            if task.deadline > 0:
+                z_value = ((task.deadline - elapsed)
+                           / max(math.sqrt(variance), 1e-9))
+                probabilities[task_id] = normal_cdf(z_value)
+                expected_lateness += max(0.0, elapsed - task.deadline)
+            current = task.target_name
+        if batch_index + 1 < len(plan):
+            navigation = env._get_distance(current, 'bar') / env.NAV_SPEED
+            elapsed += navigation
+            variance += (navigation * coefficient_of_variation) ** 2
+            route_distance += env._get_distance(current, 'bar')
+
+    return (
+        sum(probabilities.values()),
+        -expected_lateness,
+        -route_distance,
+    )
+
+
+def run_static_prometa(tasks: List[DeliveryTask]) -> dict:
+    """Evaluate exact small-instance ProMeta on the learning test set."""
+    task_ids = tuple(range(len(tasks)))
+    plan = max(
+        enumerate_plans(task_ids, CafeRLEnv.MAX_CARRIED),
+        key=lambda candidate: evaluate_static_prometa_plan(candidate, tasks),
+    )
+
+    env = CafeRLEnv(max_steps=40)
+    env.reset(tasks=clone_tasks(tasks))
+    total_reward = 0.0
+    actions = []
+
+    def execute(action):
+        nonlocal total_reward
+        _state, reward, _done, info = env.step(action)
+        total_reward += reward
+        actions.append(env.ACTION_NAMES[action])
+        return info
+
+    info = execute(env.LOCATION_NAMES.index('bar'))
+    for batch_index, batch in enumerate(plan):
+        for task_id in batch:
+            table_num = tasks[task_id].target_table
+            info = execute(pickup_action(table_num))
+        for task_id in batch:
+            table_num = tasks[task_id].target_table
+            info = execute(table_action(table_num))
+        if batch_index + 1 < len(plan):
+            info = execute(env.LOCATION_NAMES.index('bar'))
+    info = execute(env.LOCATION_NAMES.index('home'))
+
+    deadline_tasks = [task for task in env.tasks if task.deadline > 0]
+    deadlines_met = sum(
+        env.task_completion_times.get(task.task_id, float('inf'))
+        <= task.deadline for task in deadline_tasks)
+    return {
+        'reward': total_reward,
+        'distance': info['total_distance'],
+        'elapsed_time': info['elapsed_time'],
+        'trips': info['trip_count'],
+        'steps': env.step_count,
+        'completed': info['completed'],
+        'task_count': info['total_tasks'],
+        'deadlines_met': deadlines_met,
+        'deadline_count': len(deadline_tasks),
+        'actions': actions,
+    }
 
 
 def run_policy(tasks: List[DeliveryTask],
@@ -276,6 +374,34 @@ def summarize(rows: List[dict]) -> dict:
     }
 
 
+def bootstrap_deadline_difference(proposed: List[dict], baseline: List[dict],
+                                  seed: int = 20260827,
+                                  resamples: int = 5000) -> dict:
+    """Paired mission bootstrap for aggregate deadline-satisfaction change."""
+    rng = np.random.default_rng(seed)
+    proposed_met = np.asarray(
+        [row['deadlines_met'] for row in proposed], dtype=float)
+    baseline_met = np.asarray(
+        [row['deadlines_met'] for row in baseline], dtype=float)
+    counts = np.asarray(
+        [row['deadline_count'] for row in proposed], dtype=float)
+    differences = []
+    for _ in range(resamples):
+        indices = rng.integers(0, len(proposed), size=len(proposed))
+        denominator = counts[indices].sum()
+        differences.append(
+            (proposed_met[indices].sum() - baseline_met[indices].sum())
+            / denominator if denominator else 0.0)
+    observed = ((proposed_met.sum() - baseline_met.sum()) / counts.sum())
+    lower, upper = np.quantile(differences, [0.025, 0.975])
+    return {
+        'difference': float(observed),
+        'ci95': [float(lower), float(upper)],
+        'unit': 'proportion',
+        'resamples': resamples,
+    }
+
+
 def train_models(seeds: List[int], episodes: int) -> List[str]:
     os.makedirs(ARTIFACT_DIR, exist_ok=True)
     paths = []
@@ -337,6 +463,7 @@ def run_benchmark(agents: List[DQNAgent], scenario_count: int,
     }
     per_method = {name: [] for name in policy_functions}
     per_method['double_dqn'] = []
+    per_method['prometa_exact'] = []
     records = []
 
     for scenario in scenarios:
@@ -350,6 +477,10 @@ def run_benchmark(agents: List[DQNAgent], scenario_count: int,
             result = run_policy(scenario['tasks'], policy)
             per_method[name].append(result)
             scenario_record['methods'][name] = result
+
+        prometa_result = run_static_prometa(scenario['tasks'])
+        per_method['prometa_exact'].append(prometa_result)
+        scenario_record['methods']['prometa_exact'] = prometa_result
 
         seed_results = [run_agent(scenario['tasks'], agent)
                         for agent in agents]
@@ -374,6 +505,11 @@ def run_benchmark(agents: List[DQNAgent], scenario_count: int,
 
     summaries = {
         name: summarize(rows) for name, rows in per_method.items()
+    }
+    learning_comparisons = {
+        baseline: bootstrap_deadline_difference(
+            per_method['prometa_exact'], per_method[baseline])
+        for baseline in ('double_dqn', 'edf', 'spatial_greedy')
     }
     for proposed in ('double_dqn',):
         proposed_distances = np.asarray([
@@ -404,20 +540,27 @@ def run_benchmark(agents: List[DQNAgent], scenario_count: int,
             'state_dim': 64,
             'action_dim': 14,
             'evidence_type': 'controlled_simulation',
+            'prometa_search': 'complete enumeration for 2--6 tasks',
         },
         'summary': summaries,
+        'learning_comparisons': learning_comparisons,
         'scenarios': records,
     }
 
 
 def main():
+    global ARTIFACT_DIR
     parser = argparse.ArgumentParser()
     parser.add_argument('--episodes', type=int, default=1500)
     parser.add_argument('--scenarios', type=int, default=200)
     parser.add_argument('--seeds', default=','.join(map(str, DEFAULT_SEEDS)))
     parser.add_argument('--test-seed', type=int, default=20260719)
     parser.add_argument('--skip-train', action='store_true')
+    parser.add_argument(
+        '--output-dir', default=ARTIFACT_DIR,
+        help='Directory for trained models and scheduling_benchmark.json.')
     args = parser.parse_args()
+    ARTIFACT_DIR = os.path.abspath(args.output_dir)
 
     seeds = [int(value) for value in args.seeds.split(',') if value]
     model_paths = [os.path.join(

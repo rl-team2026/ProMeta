@@ -626,6 +626,12 @@ def summarize(rows, keys):
 
 def run_scalability(maps, fit, repeats):
     rows = []
+    warm_tasks = generate_tasks(
+        maps[0], SIZES[0], stable_seed("scale", "warmup"), fit)
+    for policy in ("prometa", "robust", "saa"):
+        select_plan(
+            policy, warm_tasks, 0.0, DurationModel(fit), maps[0],
+            decision_seed=stable_seed("scale", "warmup", policy))
     for map_data in maps:
         for size in SIZES:
             for repeat in range(repeats):

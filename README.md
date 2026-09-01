@@ -1,4 +1,4 @@
-# ProMeta: Risk-Aware Capacity Scheduling and Execution Monitoring
+# ProMeta: Risk-Aware Rolling-Horizon Scheduling
 
 ProMeta is a rolling-horizon scheduler for dynamic cafe-service workflows. It
 constructs capacity-feasible delivery batches, estimates each order's on-time
@@ -33,8 +33,8 @@ At each planning event, ProMeta:
 
 The current paper title is:
 
-> **ProMeta: Risk-Aware Capacity Scheduling and Execution Monitoring for
-> Dynamic Cafe-Service Workflows**
+> **ProMeta: Risk-Aware Rolling-Horizon Scheduling for Capacity-Constrained
+> Service Operations under Uncertain Task Durations**
 
 ## Reproduce The Paper Experiments
 
@@ -44,14 +44,17 @@ The current paper title is:
 git clone https://github.com/rl-team2026/ProMeta.git
 cd ProMeta
 
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+python3.13 -m venv .venv-paper
+source .venv-paper/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements-paper.txt
 ```
 
-The scheduling benchmarks require NumPy and SciPy. Plot generation additionally
-requires Matplotlib. The platform-facing modules require the ROS 2 and rabo.cc
-dependencies listed in `requirements.txt` and the module READMEs.
+The paper environment is intentionally separate from the platform environment.
+It contains the numerical, plotting, Double-DQN, and offline-vision dependencies
+needed to reproduce the reported results. The platform-facing modules require
+the ROS 2 and rabo.cc dependencies listed in `requirements.txt` and the module
+READMEs.
 
 ### 2. Primary Dynamic Benchmark
 
@@ -70,7 +73,12 @@ regimes. All methods receive the same tasks and action-duration realizations.
 
 ```bash
 python integration/validate_duration_history.py
-python integration/scalable_simulation_benchmark.py
+python integration/scalable_simulation_benchmark.py \
+  --scale-repeats 5 \
+  --exact-repeats 10 \
+  --map-missions 20 \
+  --sensitivity-missions 15 \
+  --output integration/artifacts/revision/scalable_benchmark.json
 python integration/analyze_scalable_benchmark.py
 ```
 
@@ -86,21 +94,30 @@ python integration/replanning_benchmark.py \
   --output integration/artifacts/revision/replanning_benchmark.json
 ```
 
-### 5. Double DQN Diagnostic
+### 5. Learning-Baseline Diagnostic
 
 ```bash
-python integration/research_benchmark.py
+python integration/research_benchmark.py \
+  --episodes 3000 \
+  --scenarios 200 \
+  --seeds 11,23,37,53,71 \
+  --output-dir integration/artifacts/revision
 ```
 
-Double DQN is a supporting implementation diagnostic, not the primary ProMeta
-planner. The paper's main scheduling claims come from the rolling-horizon
-benchmarks above.
+The script evaluates five masked Double-DQN training seeds and exact
+small-instance ProMeta on the same 200 held-out static tasks. This diagnostic
+answers the learning-baseline comparison without replacing the primary dynamic
+rolling-horizon benchmark.
 
 ### 6. Vision Session Evaluation
 
 ```bash
 python vision/evaluate_revision.py
 ```
+
+Both commands support non-destructive output locations: use
+`--output-dir <directory>` for the Double-DQN benchmark and `--output <file>`
+for the vision evaluation.
 
 The checked-in vision summary reports an independent ice-cup session only. It
 must not be interpreted as balanced hot/ice test accuracy.
@@ -135,6 +152,27 @@ on-time completion by 2.08 percentage points and priority-weighted utility by
 3.33 points. Spatial-2 remains the distance leader; the reported result is a
 timeliness-distance tradeoff, not universal dominance.
 
+The common-instance learning diagnostic reports:
+
+| Method | Deadline satisfaction | Distance (m) | Trips |
+|---|---:|---:|---:|
+| Sequential | 32.74% | 43.53 | 3.97 |
+| Spatial-2 | 42.58% | **36.00** | 2.20 |
+| EDF-2 | 48.12% | 36.93 | 2.20 |
+| Masked Double DQN | 42.36% | 37.47 | 2.45 |
+| **ProMeta (exact)** | **67.80%** | 37.85 | 2.77 |
+
+On the same 200 held-out tasks, exact small-instance ProMeta exceeds masked
+Double DQN by 25.44 deadline-satisfaction points (95% paired mission-bootstrap
+CI: 23.01--27.89) with 0.38 m additional mean travel. This is a static,
+fixed-duration diagnostic and is not a claim of general superiority over
+neural routing methods.
+
+For queues of 50 released tasks, ProMeta's mean planning time is 0.20 s on the
+cafe map and 1.69--1.73 s on the three Solomon-derived geometries. On 40
+six-order cases, bounded search scores 1.87% below complete enumeration on
+average.
+
 Large raw benchmark records are stored as compressed JSON:
 
 ```bash
@@ -151,7 +189,7 @@ ProMeta/
 │   ├── dynamic_simulation_benchmark.py   # primary paired benchmark
 │   ├── scalable_simulation_benchmark.py  # scale, exact, transfer, sensitivity
 │   ├── replanning_benchmark.py           # replanning stress test
-│   ├── research_benchmark.py             # supporting Double DQN diagnostic
+│   ├── research_benchmark.py             # ProMeta versus Double DQN diagnostic
 │   ├── analyze_dynamic_simulation.py     # tables and figures
 │   ├── analyze_scalable_benchmark.py     # tables and figures
 │   ├── validate_duration_history.py      # fit/holdout timing analysis
@@ -185,8 +223,9 @@ prespecified evaluation protocol are supplied.
 
 ```bibtex
 @misc{da2026prometa,
-  title  = {ProMeta: Risk-Aware Capacity Scheduling and Execution Monitoring
-            for Dynamic Cafe-Service Workflows},
+  title  = {ProMeta: Risk-Aware Rolling-Horizon Scheduling for
+            Capacity-Constrained Service Operations under Uncertain Task
+            Durations},
   author = {Chuanyu Da and Tongchun Du and Tianqing Liu and Jiahao Gao and
             Biao Jie and Sheng Xu},
   year   = {2026},

@@ -5,6 +5,7 @@ The third session is then evaluated without retuning.  The script also reports
 the legacy hard-coded offset to make its regression visible.
 """
 
+import argparse
 import csv
 import json
 import os
@@ -209,6 +210,13 @@ def evaluate_type_voting():
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        '--output',
+        default=os.path.join(ARTIFACT_DIR, 'vision_session_evaluation.json'),
+        help='Path for the JSON evaluation report.')
+    args = parser.parse_args()
+
     offset = estimate_ice_offset(ICE_CALIBRATION_SESSION)
 
     bbox_no_offset = BboxCenterDetector('ice')
@@ -248,9 +256,8 @@ def main():
         'type_voting': evaluate_type_voting(),
     }
 
-    os.makedirs(ARTIFACT_DIR, exist_ok=True)
-    output_path = os.path.join(
-        ARTIFACT_DIR, 'vision_session_evaluation.json')
+    output_path = os.path.abspath(args.output)
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
     with open(output_path, 'w', encoding='utf-8') as handle:
         json.dump(results, handle, indent=2, ensure_ascii=True)
 

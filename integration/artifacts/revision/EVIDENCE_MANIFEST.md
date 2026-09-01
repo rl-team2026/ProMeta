@@ -15,12 +15,12 @@ only use a result below if its evidence type is stated explicitly.
 - Calibrated detector/material evidence: 100/100 held-out ice images classified
   as ice. This is an ice-only cross-session recall result, not balanced test
   accuracy; a second independent hot session is still required.
-- Held-out ice localization: bbox mean error 34.77 mm (94/100 detected), contour
+- Held-out ice localization: bbox mean error 34.82 mm (94/100 detected), contour
   mean error 29.66 mm (94/100), and fused evidence plus calibrated offset mean
-  error 29.40 mm (100/100).
+  error 29.39 mm (100/100; 95% bootstrap CI [28.52, 30.46] mm).
 - The historical `-0.12 m` X offset increases held-out mean error to 101.46 mm
   and must not be used. The independently estimated median offset is
-  `-0.000680 m`.
+  `-0.000688 m`.
 - Machine-readable source:
   `vision/artifacts/revision/vision_session_evaluation.json`.
 
@@ -71,12 +71,17 @@ only use a result below if its evidence type is stated explicitly.
 - 3,000 training episodes per seed.
 - 200 test instances generated once with seed 20260719 and held fixed for all
   methods.
-- Methods: sequential, spatial greedy, earliest-deadline-first (EDF), and
-  masked Double DQN; an exact capacity-constrained distance oracle supplies a
-  lower bound.
-- Double DQN completes every task, reduces distance by 13.14% versus sequential
-  execution, travels 3.99% farther than spatial greedy, and is 8.31% above the
-  distance oracle. Its deadline satisfaction is 42.36%, below EDF at 48.12%.
+- Methods: sequential, spatial greedy, earliest-deadline-first (EDF), masked
+  Double DQN, and exact small-instance ProMeta. All methods receive identical
+  geometry, deadlines, capacity, action times, and legal actions.
+- Exact small-instance ProMeta reaches 67.80% deadline satisfaction, compared
+  with 42.36% for masked Double DQN and 48.12% for EDF. The paired ProMeta--DQN
+  difference is 25.44 percentage points (95% mission-bootstrap CI
+  [23.01, 27.89]).
+- ProMeta travels 37.85 m on average, only 0.38 m farther than Double DQN and
+  1.85 m farther than spatial greedy. The diagnostic uses fixed durations,
+  simultaneously available tasks, and complete enumeration for two to six
+  tasks; it does not establish general superiority over neural routing.
 - Evidence type: controlled simulation, not robot-platform measurement.
 - Machine-readable source (gzip-compressed in Git):
   `integration/artifacts/revision/scheduling_benchmark.json.gz`.
@@ -91,9 +96,12 @@ only use a result below if its evidence type is stated explicitly.
   24-scenario sample-average approximation with common scenarios.
 - Complete ordered-partition enumeration provides the six-order reference.
   Across 40 cases, ProMeta's mean expected priority-score gap is 1.87%.
-- At 50 orders, mean ProMeta planning time is 0.31 s on Cafe and 1.73--1.81 s
-  on C101/R101/RC101. The largest median peak additional Python allocation is
-  69.6 KiB; this is `tracemalloc` allocation, not process RSS.
+- At 50 orders, mean ProMeta planning time is 0.20 s on Cafe and 1.69--1.73 s
+  on C101/R101/RC101 after one untimed warm-up call per policy. The largest
+  map-level mean peak additional Python allocation is 470.3 KiB (0.46 MiB) at
+  six orders; this is `tracemalloc` allocation, not process RSS. The peak is
+  nonmonotonic because six-order beam search retains more partial plans than
+  the bounded rollout used for larger queues.
 - Across 80 paired twenty-order missions, ProMeta has the highest mean priority
   utility on all four geometries, while robust planning travels 9.81 m less on
   average. This is a utility-distance tradeoff, not universal dominance.

@@ -1,0 +1,9 @@
+# Reproducible paper experiments (Python 3.12 or 3.13)
+numpy>=2.0,<3
+scipy>=1.14,<2
+matplotlib>=3.9,<4
+torch>=2.6,<3
+gymnasium>=1.0,<2
+opencv-python>=4.10,<5
+onnxruntime>=1.20,<2
+pyyaml>=6.0,<7
